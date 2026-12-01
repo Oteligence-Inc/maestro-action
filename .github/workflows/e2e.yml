@@ -3,11 +3,13 @@ name: E2E
 # End-to-end smoke of the Action through the GitHub action contract (action.yml, INPUT_*
 # injection, step outputs), the layer a direct `node dist/index.js` run skips.
 #
-# It runs against hosted dev (develop.api.oteligence.com) as the CicdTest org, whose project
+# It runs against hosted dev (develop.api.oteligence.com) as the CicdTest org (org_3HAx9GF1gdPBN0Fnq0uFUXHFkvr), whose project
 # `maestro-action-e2e` has a `dev` lock made from fixtures/order-service-1.0.0.jar (the kit
-# instrumentation testbed's order service). The repo secrets MAESTRO_API_KEY (that org's
-# MAESTRO_ACTION_E2E_DEV key) and MAESTRO_API_URL feed it. A new fixture JAR needs a new lock
-# from that JAR, or the build carries none of the locked methods.
+# instrumentation testbed's order service). The repo secrets MAESTRO_API_KEY (a key scoped to that
+# project's `dev`, owned by the org's dedicated maestro-action-e2e member) and MAESTRO_API_URL feed
+# it. When that key expires or its owner is gone (HTTP 401 key_owner_gone), the kit's
+# action-e2e-key.mjs makes a new owner and key (maestro-validation-kit README). A new fixture JAR
+# needs a new lock from that JAR, or the build carries none of the locked methods.
 #
 # Locally with nektos/act, from the repo root:
 #   act workflow_dispatch -W .github/workflows/e2e.yml -s MAESTRO_API_KEY=<ak_ key> -s MAESTRO_API_URL=https://develop.api.oteligence.com
