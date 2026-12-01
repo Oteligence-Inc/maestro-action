@@ -95,6 +95,22 @@ it('says a list it could not compare, or could not name, rather than guess', () 
   ].join('\n'));
 });
 
+it('says nothing of recommendations while they are hidden, even for a drift it could not compare', () => {
+  reportReleaseNote(note({
+    methodsGone: { count: 1, keys: ['fts::com.acme.A.gone'] },
+    newlyRecommended: { count: 0, keys: [], compared: false, hidden: true },
+  }));
+  expect(notice.mock.calls[0][0]).not.toMatch(/ecommend/);
+});
+
+it('says why recommendations were not compared when the previous build hid them', () => {
+  reportReleaseNote(note({
+    newlyRecommended: { count: 0, keys: [], compared: false, reason: 'previous_hidden' },
+  }));
+  expect(notice.mock.calls[0][0]).toContain(
+    "Newly recommended methods (scoring output) were not compared: the previous build's recommendations were not shown.");
+});
+
 it('says nothing could be compared when a non-empty note names nothing', () => {
   reportReleaseNote(note());
   expect(notice).toHaveBeenCalledWith('Release note since build build_1 (lock v3):\nNothing could be compared.');

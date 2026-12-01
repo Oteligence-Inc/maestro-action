@@ -40,6 +40,8 @@ export interface DriftSummary {
   unmatched: string[];
   engineChanged: boolean;
   goalsChanged: boolean;
+  /** job-manager sends no recommendations while the scoring engine's are not shown. */
+  recommendedHidden: boolean;
 }
 
 const byCodeUnit = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
@@ -59,7 +61,8 @@ function group(value: unknown): Group {
 export function summarize(drift: unknown, ownNames: string[] = []): DriftSummary | null {
   if (!drift || typeof drift !== 'object') return null;
   const d = drift as Record<string, unknown>;
-  const base = { lockVersion: lockVersionOf(d), engineChanged: d.engineChanged === true, goalsChanged: d.goalsChanged === true };
+  const base = { lockVersion: lockVersionOf(d), engineChanged: d.engineChanged === true, goalsChanged: d.goalsChanged === true,
+    recommendedHidden: d.recommendedHidden === true };
   if (d.status === 'same_analysis') return { ...base, services: {}, unmatched: [] };
   if (d.status !== 'checked' && d.status !== 'unmatched') return null;
   if (!d.services || typeof d.services !== 'object' || Array.isArray(d.services)) return null;
@@ -127,28 +130,31 @@ export function body(s: DriftSummary, ctx: DriftIssueContext, names: boolean, ru
     `Maestro builds of ${code(ctx.service)} in environment ${code(ctx.environment)} drift from ${lockWords(s)}. The `
       + `newest build to read it is job ${code(ctx.buildJobId)}${runUrl ? ` ([run](${runUrl}))` : ''}.`,
     '',
-    '| Service | Recommended now, not in the lock | Locked, no longer in the JAR |',
-    '| --- | --- | --- |',
+    ...(s.recommendedHidden
+      ? ['| Service | Locked, no longer in the JAR |', '| --- | --- |']
+      : ['| Service | Recommended now, not in the lock | Locked, no longer in the JAR |', '| --- | --- | --- |']),
   ];
   for (const [service, d] of Object.entries(s.services)) {
-    lines.push(`| ${code(service)} | ${listed(d.recommendedNotInLock, names)} | ${listed(d.lockedNotInJar, names)} |`);
+    lines.push(s.recommendedHidden
+      ? `| ${code(service)} | ${listed(d.lockedNotInJar, names)} |`
+      : `| ${code(service)} | ${listed(d.recommendedNotInLock, names)} | ${listed(d.lockedNotInJar, names)} |`);
   }
   if (s.unmatched.length > 0) {
     lines.push('', `This build's analysis holds no methods for ${s.unmatched.map(code).join(', ')}, which the lock's `
       + 'analysis held, so their locked methods were not compared.');
   }
-  if (s.engineChanged) {
+  if (s.engineChanged && !s.recommendedHidden) {
     lines.push('', 'The analysis engine changed since the lock, so a new recommendation may come from the engine rather '
       + 'than the JAR.');
   }
-  if (s.goalsChanged) {
+  if (s.goalsChanged && !s.recommendedHidden) {
     lines.push('', 'The goals changed since the lock, so a new recommendation may come from the goals rather than the JAR.');
   }
   if (!names) {
     lines.push('', 'Method names are left out because this repository is public; set `drift-issue-public` to show them.');
   }
-  lines.push('', 'Lock again to add the methods now recommended, or leave them out. This issue closes when a build of '
-    + 'this service shows no drift.', '', marker(ctx.projectUid, ctx.environment, ctx.service),
+  lines.push('', (s.recommendedHidden ? '' : 'Lock again to add the methods now recommended, or leave them out. ')
+    + 'This issue closes when a build of this service shows no drift.', '', marker(ctx.projectUid, ctx.environment, ctx.service),
     digestMarker(digest(s, names)));
   return lines.join('\n');
 }
@@ -236,7 +242,9 @@ export async function syncDriftIssue(drift: unknown, ctx: DriftIssueContext): Pr
     if (!drifts(s)) {
       for (const i of open) {
         await gh.call('POST', `/issues/${i.number}/comments`, {
-          body: `Build ${code(ctx.buildJobId)} of ${code(ctx.service)} shows no drift against ${lockWords(s)}: closing.`,
+          body: `Build ${code(ctx.buildJobId)} of ${code(ctx.service)} shows no drift against ${lockWords(s)}`
+            + `${s.recommendedHidden ? ' (the platform does not show the analysis\'s recommendations, so none are named)' : ''}`
+            + ': closing.',
         });
         await gh.call('PATCH', `/issues/${i.number}`, { state: 'closed', state_reason: 'completed' });
         core.info(`Drift issue #${i.number} closed: no drift.`);

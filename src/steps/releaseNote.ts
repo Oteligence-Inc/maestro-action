@@ -115,8 +115,12 @@ export function reportReleaseNote(note: unknown): void {
   }
   const recRaw = (n.newlyRecommended ?? {}) as Record<string, unknown>;
   const recommended = list(n.newlyRecommended);
-  if (recRaw.compared === false) {
-    lines.push("Newly recommended methods (scoring output) were not compared: a build's drift was not checked.");
+  if (recRaw.hidden === true) {
+    // The platform does not show the analysis's recommendations, so the note says nothing of them.
+  } else if (recRaw.compared === false) {
+    lines.push(recRaw.reason === 'previous_hidden'
+      ? "Newly recommended methods (scoring output) were not compared: the previous build's recommendations were not shown."
+      : "Newly recommended methods (scoring output) were not compared: a build's drift was not checked.");
   } else if (recRaw.partial === true) {
     lines.push(`Methods the analysis recommends (scoring output): ${count(recRaw.before)} before, ${count(recRaw.now)} `
       + 'now; the drift names only the first of them, so they are not named here.');

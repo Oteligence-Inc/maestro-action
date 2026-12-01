@@ -33139,7 +33139,7 @@ function reportDrift(drift, ownNames) {
         core.info(`Other services of this environment drift from ${version} by ${peers} method(s); their own runs name them.`);
     }
     if (!ownDrift && peers === 0 && unmatched.length === 0) {
-        core.info(`No drift against ${version}.`);
+        core.info(`No drift against ${version}${d.recommendedHidden === true ? ' (recommendations are not shown)' : ''}.`);
     }
 }
 function placed(value) {
@@ -33264,7 +33264,8 @@ function summarize(drift, ownNames = []) {
     if (!drift || typeof drift !== 'object')
         return null;
     const d = drift;
-    const base = { lockVersion: lockVersionOf(d), engineChanged: d.engineChanged === true, goalsChanged: d.goalsChanged === true };
+    const base = { lockVersion: lockVersionOf(d), engineChanged: d.engineChanged === true, goalsChanged: d.goalsChanged === true,
+        recommendedHidden: d.recommendedHidden === true };
     if (d.status === 'same_analysis')
         return { ...base, services: {}, unmatched: [] };
     if (d.status !== 'checked' && d.status !== 'unmatched')
@@ -33329,28 +33330,31 @@ function body(s, ctx, names, runUrl) {
         `Maestro builds of ${code(ctx.service)} in environment ${code(ctx.environment)} drift from ${lockWords(s)}. The `
             + `newest build to read it is job ${code(ctx.buildJobId)}${runUrl ? ` ([run](${runUrl}))` : ''}.`,
         '',
-        '| Service | Recommended now, not in the lock | Locked, no longer in the JAR |',
-        '| --- | --- | --- |',
+        ...(s.recommendedHidden
+            ? ['| Service | Locked, no longer in the JAR |', '| --- | --- |']
+            : ['| Service | Recommended now, not in the lock | Locked, no longer in the JAR |', '| --- | --- | --- |']),
     ];
     for (const [service, d] of Object.entries(s.services)) {
-        lines.push(`| ${code(service)} | ${listed(d.recommendedNotInLock, names)} | ${listed(d.lockedNotInJar, names)} |`);
+        lines.push(s.recommendedHidden
+            ? `| ${code(service)} | ${listed(d.lockedNotInJar, names)} |`
+            : `| ${code(service)} | ${listed(d.recommendedNotInLock, names)} | ${listed(d.lockedNotInJar, names)} |`);
     }
     if (s.unmatched.length > 0) {
         lines.push('', `This build's analysis holds no methods for ${s.unmatched.map(code).join(', ')}, which the lock's `
             + 'analysis held, so their locked methods were not compared.');
     }
-    if (s.engineChanged) {
+    if (s.engineChanged && !s.recommendedHidden) {
         lines.push('', 'The analysis engine changed since the lock, so a new recommendation may come from the engine rather '
             + 'than the JAR.');
     }
-    if (s.goalsChanged) {
+    if (s.goalsChanged && !s.recommendedHidden) {
         lines.push('', 'The goals changed since the lock, so a new recommendation may come from the goals rather than the JAR.');
     }
     if (!names) {
         lines.push('', 'Method names are left out because this repository is public; set `drift-issue-public` to show them.');
     }
-    lines.push('', 'Lock again to add the methods now recommended, or leave them out. This issue closes when a build of '
-        + 'this service shows no drift.', '', marker(ctx.projectUid, ctx.environment, ctx.service), digestMarker(digest(s, names)));
+    lines.push('', (s.recommendedHidden ? '' : 'Lock again to add the methods now recommended, or leave them out. ')
+        + 'This issue closes when a build of this service shows no drift.', '', marker(ctx.projectUid, ctx.environment, ctx.service), digestMarker(digest(s, names)));
     return lines.join('\n');
 }
 /** The default transport: @actions/http-client, which honours the runner's proxy settings, 20 s per request. */
@@ -33433,7 +33437,9 @@ async function syncDriftIssue(drift, ctx) {
         if (!drifts(s)) {
             for (const i of open) {
                 await gh.call('POST', `/issues/${i.number}/comments`, {
-                    body: `Build ${code(ctx.buildJobId)} of ${code(ctx.service)} shows no drift against ${lockWords(s)}: closing.`,
+                    body: `Build ${code(ctx.buildJobId)} of ${code(ctx.service)} shows no drift against ${lockWords(s)}`
+                        + `${s.recommendedHidden ? ' (the platform does not show the analysis\'s recommendations, so none are named)' : ''}`
+                        + ': closing.',
                 });
                 await gh.call('PATCH', `/issues/${i.number}`, { state: 'closed', state_reason: 'completed' });
                 core.info(`Drift issue #${i.number} closed: no drift.`);
@@ -33805,8 +33811,13 @@ function reportReleaseNote(note) {
     }
     const recRaw = (n.newlyRecommended ?? {});
     const recommended = list(n.newlyRecommended);
-    if (recRaw.compared === false) {
-        lines.push("Newly recommended methods (scoring output) were not compared: a build's drift was not checked.");
+    if (recRaw.hidden === true) {
+        // The platform does not show the analysis's recommendations, so the note says nothing of them.
+    }
+    else if (recRaw.compared === false) {
+        lines.push(recRaw.reason === 'previous_hidden'
+            ? "Newly recommended methods (scoring output) were not compared: the previous build's recommendations were not shown."
+            : "Newly recommended methods (scoring output) were not compared: a build's drift was not checked.");
     }
     else if (recRaw.partial === true) {
         lines.push(`Methods the analysis recommends (scoring output): ${count(recRaw.before)} before, ${count(recRaw.now)} `

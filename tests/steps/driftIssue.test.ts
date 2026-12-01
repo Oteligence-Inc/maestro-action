@@ -89,7 +89,8 @@ describe('summarize', () => {
     expect(summarize(null)).toBeNull();
     expect(summarize({ status: 'checked', services: [] })).toBeNull();
     expect(summarize({ status: 'same_analysis', lockVersion: 3 })).toEqual({ lockVersion: 3, services: {}, unmatched: [],
-      engineChanged: false, goalsChanged: false });
+      engineChanged: false, goalsChanged: false, recommendedHidden: false });
+    expect(summarize({ status: 'same_analysis', lockVersion: 3, recommendedHidden: true })!.recommendedHidden).toBe(true);
     const s = summarize(ADDED, ['orders'])!;
     expect(Object.keys(s.services)).toEqual(['orders']);
     expect(Object.keys(summarize(ADDED, [])!.services)).toEqual(['orders', 'payments']);
@@ -204,6 +205,80 @@ describe('the drift issue', () => {
     await syncDriftIssue(drift({ orders: zero }, { status: 'unmatched', unmatchedServices: ['orders'] }), ctx(gh));
     expect(gh.open()).toEqual([1]);
     expect(gh.issues[0].body).toContain('holds no methods for `orders`');
+  });
+
+  it('while job-manager hides recommendations, the issue has no recommended column or sentence', async () => {
+    const gh = new FakeGitHub();
+    const hidden = drift({ orders: { lockedNotInJar: { count: 1, keys: ['orders::com.acme.Orders.old'] } } },
+      { recommendedHidden: true, engineChanged: true, goalsChanged: true });
+    await syncDriftIssue(hidden, ctx(gh));
+    const text = gh.issues[0].body;
+    expect(text).toContain('| Service | Locked, no longer in the JAR |');
+    expect(text).toContain('| `orders` | 1: `orders::com.acme.Orders.old` |');
+    expect(text).not.toMatch(/[Rr]ecommend/);
+    expect(text).not.toContain('The analysis engine changed');
+    expect(text).not.toContain('The goals changed');
+    expect(text).toContain('This issue closes when a build of this service shows no drift.');
+  });
+
+  it('an issue opened for a recommendation closes on a hidden build, saying recommendations were not compared', async () => {
+    const gh = new FakeGitHub();
+    await syncDriftIssue(ADDED, ctx(gh));
+    await syncDriftIssue(drift({ orders: zero }, { recommendedHidden: true }), ctx(gh, { buildJobId: 'job_9' }));
+    expect(gh.issues[0].state).toBe('closed');
+    expect(gh.issues[0].comments).toEqual(['Build `job_9` of `orders` shows no drift against lock v4 (the platform does not '
+      + "show the analysis's recommendations, so none are named): closing."]);
+  });
+
+  it('a hidden build with the same locked methods gone as a shown one that recommended nothing adds no comment', async () => {
+    const gh = new FakeGitHub();
+    await syncDriftIssue(REMOVED, ctx(gh));
+    await syncDriftIssue(drift({ orders: { lockedNotInJar: { count: 2,
+      keys: ['orders::com.acme.Orders.old', 'orders::com.acme.Orders.gone'] } } }, { recommendedHidden: true }),
+    ctx(gh, { buildJobId: 'job_2' }));
+    expect(gh.issues).toHaveLength(1);
+    expect(gh.issues[0].comments).toEqual([]);
+  });
+
+  it('in a public repository a hidden drift issue gives counts, not names', async () => {
+    const gh = new FakeGitHub();
+    gh.private = false;
+    const hidden = drift({ orders: { lockedNotInJar: { count: 1, keys: ['orders::com.acme.Orders.old'] } } },
+      { recommendedHidden: true });
+    await syncDriftIssue(hidden, ctx(gh));
+    const text = gh.issues[0].body;
+    expect(text).toContain('| `orders` | 1 |');
+    expect(text).not.toContain('Orders.old');
+    expect(text).not.toMatch(/[Rr]ecommend/);
+    const s = summarize(hidden, ['orders'])!;
+    expect(text.split('\n')).toContain(`<!-- maestro-drift-digest ${digest(s, false)} -->`);
+    expect(text).not.toContain(digest(s, true));
+  });
+
+  it('a shown drift issue has both columns, the separator for three and the invitation to lock again', async () => {
+    const gh = new FakeGitHub();
+    await syncDriftIssue(ADDED, ctx(gh));
+    const lines = gh.issues[0].body.split('\n');
+    expect(lines).toContain('| Service | Recommended now, not in the lock | Locked, no longer in the JAR |');
+    expect(lines).toContain('| --- | --- | --- |');
+    expect(gh.issues[0].body).toContain('Lock again to add the methods now recommended, or leave them out. ');
+
+    const hiddenGh = new FakeGitHub();
+    await syncDriftIssue(drift({ orders: { lockedNotInJar: { count: 1, keys: ['orders::com.acme.Orders.old'] } } },
+      { recommendedHidden: true }), ctx(hiddenGh));
+    const hiddenLines = hiddenGh.issues[0].body.split('\n');
+    expect(hiddenLines).toContain('| --- | --- |');
+    expect(hiddenLines).not.toContain('| --- | --- | --- |');
+  });
+
+  it('a later hidden build with the same locked methods gone adds no comment', async () => {
+    const gh = new FakeGitHub();
+    const hidden = drift({ orders: { lockedNotInJar: { count: 1, keys: ['orders::com.acme.Orders.old'] } } },
+      { recommendedHidden: true });
+    await syncDriftIssue(hidden, ctx(gh));
+    await syncDriftIssue(hidden, ctx(gh, { buildJobId: 'job_2' }));
+    expect(gh.issues).toHaveLength(1);
+    expect(gh.issues[0].comments).toEqual([]);
   });
 
   it('says so when the engine or the goals changed since the lock', async () => {
