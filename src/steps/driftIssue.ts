@@ -93,9 +93,8 @@ export function drifts(s: DriftSummary): boolean {
  * without, only the counts, so a public issue's marker cannot be matched against guessed method names.
  */
 export function digest(s: DriftSummary, names: boolean): string {
-  const services = Object.entries(s.services).map(([service, d]) => [service, s.recommendedHidden
-    ? (names ? { lockedNotInJar: d.lockedNotInJar } : { lockedNotInJar: d.lockedNotInJar.count })
-    : (names ? d : { recommendedNotInLock: d.recommendedNotInLock.count, lockedNotInJar: d.lockedNotInJar.count })]);
+  const services = Object.entries(s.services).map(([service, d]) => [service,
+    names ? d : { recommendedNotInLock: d.recommendedNotInLock.count, lockedNotInJar: d.lockedNotInJar.count }]);
   return crypto.createHash('sha256').update(JSON.stringify([s.lockVersion, services, s.unmatched])).digest('hex');
 }
 
@@ -244,7 +243,7 @@ export async function syncDriftIssue(drift: unknown, ctx: DriftIssueContext): Pr
       for (const i of open) {
         await gh.call('POST', `/issues/${i.number}/comments`, {
           body: `Build ${code(ctx.buildJobId)} of ${code(ctx.service)} shows no drift against ${lockWords(s)}`
-            + `${s.recommendedHidden ? ' (the platform does not show the analysis\'s recommendations, so none were compared)' : ''}`
+            + `${s.recommendedHidden ? ' (the platform does not show the analysis\'s recommendations, so none are named)' : ''}`
             + ': closing.',
         });
         await gh.call('PATCH', `/issues/${i.number}`, { state: 'closed', state_reason: 'completed' });

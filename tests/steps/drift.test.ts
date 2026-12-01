@@ -40,6 +40,13 @@ it('says no drift when the check found none, naming nothing', () => {
   expect(info).toHaveBeenCalledWith('No drift against lock v4.');
 });
 
+it('says no drift while recommendations are hidden, and that they are not shown', () => {
+  reportDrift(checked({}, { recommendedHidden: true }), ['s']);
+
+  expect(warning).not.toHaveBeenCalled();
+  expect(info).toHaveBeenCalledWith('No drift against lock v4 (recommendations are not shown).');
+});
+
 it("gives peers' drift as one count line, without their names", () => {
   reportDrift(checked({ other: svc(['other::x.Y.z'], []) }), ['mine']);
 

@@ -337,8 +337,10 @@ the step: `fail-on-warnings` applies to peer staleness only, and the build is st
 
 While the platform does not show the scoring engine's recommendations (its `recommendedHidden` drift), job-manager sends
 none: the warnings, the drift issue and the release note name only the locked methods gone, the drift issue has no
-recommended column, and the engine and goals sentences, which explain a recommendation, are left out. An issue such a
-build closes says that no recommendations were compared.
+recommended column, and the engine and goals sentences, which explain a recommendation, are left out. "No drift" and
+an issue such a build closes say that recommendations are not shown, so none are named, and the release note says
+nothing of them. The first build after they are shown again says its recommendations were not compared, since the
+previous build's were not shown.
 
 ### The drift issue
 
@@ -351,8 +353,7 @@ theirs to report.
   recommends that the lock does not hold, and the locked methods no longer in the JAR, each with job-manager's full
   count and at most ten names. It also says when the analysis engine or the goals changed since the lock, since a new
   recommendation may then come from them rather than the JAR. While job-manager marks the drift `recommendedHidden`,
-  the table has only the locked-methods column, those two sentences and the invitation to lock again are left out, and
-  the comment-on-change digest covers the locked methods gone alone.
+  the table has only the locked-methods column, and those two sentences and the invitation to lock again are left out.
 - Each later build of the service rewrites its body, and adds a comment only when the drift changed (the lock
   version, or any method named; where names are left out, only the counts).
 - A build that shows no drift comments and closes it; a later drift opens a new one.

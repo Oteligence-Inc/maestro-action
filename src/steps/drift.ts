@@ -88,7 +88,7 @@ export function reportDrift(drift: unknown, ownNames: string[]): void {
     core.info(`Other services of this environment drift from ${version} by ${peers} method(s); their own runs name them.`);
   }
   if (!ownDrift && peers === 0 && unmatched.length === 0) {
-    core.info(`No drift against ${version}.`);
+    core.info(`No drift against ${version}${d.recommendedHidden === true ? ' (recommendations are not shown)' : ''}.`);
   }
 }
 

@@ -33139,7 +33139,7 @@ function reportDrift(drift, ownNames) {
         core.info(`Other services of this environment drift from ${version} by ${peers} method(s); their own runs name them.`);
     }
     if (!ownDrift && peers === 0 && unmatched.length === 0) {
-        core.info(`No drift against ${version}.`);
+        core.info(`No drift against ${version}${d.recommendedHidden === true ? ' (recommendations are not shown)' : ''}.`);
     }
 }
 function placed(value) {
@@ -33298,9 +33298,8 @@ function drifts(s) {
  * without, only the counts, so a public issue's marker cannot be matched against guessed method names.
  */
 function digest(s, names) {
-    const services = Object.entries(s.services).map(([service, d]) => [service, s.recommendedHidden
-            ? (names ? { lockedNotInJar: d.lockedNotInJar } : { lockedNotInJar: d.lockedNotInJar.count })
-            : (names ? d : { recommendedNotInLock: d.recommendedNotInLock.count, lockedNotInJar: d.lockedNotInJar.count })]);
+    const services = Object.entries(s.services).map(([service, d]) => [service,
+        names ? d : { recommendedNotInLock: d.recommendedNotInLock.count, lockedNotInJar: d.lockedNotInJar.count }]);
     return crypto.createHash('sha256').update(JSON.stringify([s.lockVersion, services, s.unmatched])).digest('hex');
 }
 /** A name from the customer's bytecode, as inline code that cannot break out of it or out of its table cell. */
@@ -33439,7 +33438,7 @@ async function syncDriftIssue(drift, ctx) {
             for (const i of open) {
                 await gh.call('POST', `/issues/${i.number}/comments`, {
                     body: `Build ${code(ctx.buildJobId)} of ${code(ctx.service)} shows no drift against ${lockWords(s)}`
-                        + `${s.recommendedHidden ? ' (the platform does not show the analysis\'s recommendations, so none were compared)' : ''}`
+                        + `${s.recommendedHidden ? ' (the platform does not show the analysis\'s recommendations, so none are named)' : ''}`
                         + ': closing.',
                 });
                 await gh.call('PATCH', `/issues/${i.number}`, { state: 'closed', state_reason: 'completed' });
@@ -33812,8 +33811,13 @@ function reportReleaseNote(note) {
     }
     const recRaw = (n.newlyRecommended ?? {});
     const recommended = list(n.newlyRecommended);
-    if (recRaw.compared === false) {
-        lines.push("Newly recommended methods (scoring output) were not compared: a build's drift was not checked.");
+    if (recRaw.hidden === true) {
+        // The platform does not show the analysis's recommendations, so the note says nothing of them.
+    }
+    else if (recRaw.compared === false) {
+        lines.push(recRaw.reason === 'previous_hidden'
+            ? "Newly recommended methods (scoring output) were not compared: the previous build's recommendations were not shown."
+            : "Newly recommended methods (scoring output) were not compared: a build's drift was not checked.");
     }
     else if (recRaw.partial === true) {
         lines.push(`Methods the analysis recommends (scoring output): ${count(recRaw.before)} before, ${count(recRaw.now)} `
