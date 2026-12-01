@@ -33264,7 +33264,8 @@ function summarize(drift, ownNames = []) {
     if (!drift || typeof drift !== 'object')
         return null;
     const d = drift;
-    const base = { lockVersion: lockVersionOf(d), engineChanged: d.engineChanged === true, goalsChanged: d.goalsChanged === true };
+    const base = { lockVersion: lockVersionOf(d), engineChanged: d.engineChanged === true, goalsChanged: d.goalsChanged === true,
+        recommendedHidden: d.recommendedHidden === true };
     if (d.status === 'same_analysis')
         return { ...base, services: {}, unmatched: [] };
     if (d.status !== 'checked' && d.status !== 'unmatched')
@@ -33297,8 +33298,9 @@ function drifts(s) {
  * without, only the counts, so a public issue's marker cannot be matched against guessed method names.
  */
 function digest(s, names) {
-    const services = Object.entries(s.services).map(([service, d]) => [service,
-        names ? d : { recommendedNotInLock: d.recommendedNotInLock.count, lockedNotInJar: d.lockedNotInJar.count }]);
+    const services = Object.entries(s.services).map(([service, d]) => [service, s.recommendedHidden
+            ? (names ? { lockedNotInJar: d.lockedNotInJar } : { lockedNotInJar: d.lockedNotInJar.count })
+            : (names ? d : { recommendedNotInLock: d.recommendedNotInLock.count, lockedNotInJar: d.lockedNotInJar.count })]);
     return crypto.createHash('sha256').update(JSON.stringify([s.lockVersion, services, s.unmatched])).digest('hex');
 }
 /** A name from the customer's bytecode, as inline code that cannot break out of it or out of its table cell. */
@@ -33329,28 +33331,31 @@ function body(s, ctx, names, runUrl) {
         `Maestro builds of ${code(ctx.service)} in environment ${code(ctx.environment)} drift from ${lockWords(s)}. The `
             + `newest build to read it is job ${code(ctx.buildJobId)}${runUrl ? ` ([run](${runUrl}))` : ''}.`,
         '',
-        '| Service | Recommended now, not in the lock | Locked, no longer in the JAR |',
-        '| --- | --- | --- |',
+        ...(s.recommendedHidden
+            ? ['| Service | Locked, no longer in the JAR |', '| --- | --- |']
+            : ['| Service | Recommended now, not in the lock | Locked, no longer in the JAR |', '| --- | --- | --- |']),
     ];
     for (const [service, d] of Object.entries(s.services)) {
-        lines.push(`| ${code(service)} | ${listed(d.recommendedNotInLock, names)} | ${listed(d.lockedNotInJar, names)} |`);
+        lines.push(s.recommendedHidden
+            ? `| ${code(service)} | ${listed(d.lockedNotInJar, names)} |`
+            : `| ${code(service)} | ${listed(d.recommendedNotInLock, names)} | ${listed(d.lockedNotInJar, names)} |`);
     }
     if (s.unmatched.length > 0) {
         lines.push('', `This build's analysis holds no methods for ${s.unmatched.map(code).join(', ')}, which the lock's `
             + 'analysis held, so their locked methods were not compared.');
     }
-    if (s.engineChanged) {
+    if (s.engineChanged && !s.recommendedHidden) {
         lines.push('', 'The analysis engine changed since the lock, so a new recommendation may come from the engine rather '
             + 'than the JAR.');
     }
-    if (s.goalsChanged) {
+    if (s.goalsChanged && !s.recommendedHidden) {
         lines.push('', 'The goals changed since the lock, so a new recommendation may come from the goals rather than the JAR.');
     }
     if (!names) {
         lines.push('', 'Method names are left out because this repository is public; set `drift-issue-public` to show them.');
     }
-    lines.push('', 'Lock again to add the methods now recommended, or leave them out. This issue closes when a build of '
-        + 'this service shows no drift.', '', marker(ctx.projectUid, ctx.environment, ctx.service), digestMarker(digest(s, names)));
+    lines.push('', (s.recommendedHidden ? '' : 'Lock again to add the methods now recommended, or leave them out. ')
+        + 'This issue closes when a build of this service shows no drift.', '', marker(ctx.projectUid, ctx.environment, ctx.service), digestMarker(digest(s, names)));
     return lines.join('\n');
 }
 /** The default transport: @actions/http-client, which honours the runner's proxy settings, 20 s per request. */

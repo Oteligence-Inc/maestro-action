@@ -89,7 +89,8 @@ describe('summarize', () => {
     expect(summarize(null)).toBeNull();
     expect(summarize({ status: 'checked', services: [] })).toBeNull();
     expect(summarize({ status: 'same_analysis', lockVersion: 3 })).toEqual({ lockVersion: 3, services: {}, unmatched: [],
-      engineChanged: false, goalsChanged: false });
+      engineChanged: false, goalsChanged: false, recommendedHidden: false });
+    expect(summarize({ status: 'same_analysis', lockVersion: 3, recommendedHidden: true })!.recommendedHidden).toBe(true);
     const s = summarize(ADDED, ['orders'])!;
     expect(Object.keys(s.services)).toEqual(['orders']);
     expect(Object.keys(summarize(ADDED, [])!.services)).toEqual(['orders', 'payments']);
@@ -204,6 +205,30 @@ describe('the drift issue', () => {
     await syncDriftIssue(drift({ orders: zero }, { status: 'unmatched', unmatchedServices: ['orders'] }), ctx(gh));
     expect(gh.open()).toEqual([1]);
     expect(gh.issues[0].body).toContain('holds no methods for `orders`');
+  });
+
+  it('while job-manager hides recommendations, the issue has no recommended column or sentence', async () => {
+    const gh = new FakeGitHub();
+    const hidden = drift({ orders: { lockedNotInJar: { count: 1, keys: ['orders::com.acme.Orders.old'] } } },
+      { recommendedHidden: true, engineChanged: true, goalsChanged: true });
+    await syncDriftIssue(hidden, ctx(gh));
+    const text = gh.issues[0].body;
+    expect(text).toContain('| Service | Locked, no longer in the JAR |');
+    expect(text).toContain('| `orders` | 1: `orders::com.acme.Orders.old` |');
+    expect(text).not.toMatch(/[Rr]ecommend/);
+    expect(text).not.toContain('The analysis engine changed');
+    expect(text).not.toContain('The goals changed');
+    expect(text).toContain('This issue closes when a build of this service shows no drift.');
+  });
+
+  it('a later hidden build with the same locked methods gone adds no comment', async () => {
+    const gh = new FakeGitHub();
+    const hidden = drift({ orders: { lockedNotInJar: { count: 1, keys: ['orders::com.acme.Orders.old'] } } },
+      { recommendedHidden: true });
+    await syncDriftIssue(hidden, ctx(gh));
+    await syncDriftIssue(hidden, ctx(gh, { buildJobId: 'job_2' }));
+    expect(gh.issues).toHaveLength(1);
+    expect(gh.issues[0].comments).toEqual([]);
   });
 
   it('says so when the engine or the goals changed since the lock', async () => {

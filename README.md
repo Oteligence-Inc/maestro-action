@@ -335,6 +335,10 @@ named in a warning. Other services' drift is one count line, and their own runs 
 as information, and one whose analysis was not made from this build's JARs says so in a warning. Drift never fails
 the step: `fail-on-warnings` applies to peer staleness only, and the build is still the lock's.
 
+While the platform does not show the scoring engine's recommendations (its `recommendedHidden` drift), job-manager sends
+none: the warnings, the drift issue and the release note name only the locked methods gone, the drift issue has no
+recommended column, and the engine and goals sentences, which explain a recommendation, are left out.
+
 ### The drift issue
 
 With `drift-issue: true` and a `github-token`, the Action keeps one issue per service and environment in the
