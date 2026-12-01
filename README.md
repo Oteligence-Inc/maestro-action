@@ -625,7 +625,7 @@ npm run build       # ncc bundles -> dist/index.js and dist/post/index.js (commi
 
 ```bash
 # 1. install Docker Desktop + nektos/act
-# 2. from the repo root (the fixture JAR is committed; the key is the CicdTest org's MAESTRO_ACTION_E2E_DEV)
+# 2. from the repo root (the fixture JAR is committed; the key is the one in the MAESTRO_API_KEY secret)
 act workflow_dispatch -W .github/workflows/e2e.yml \
   -s MAESTRO_API_KEY=<ak_ key> \
   -s MAESTRO_API_URL=https://develop.api.oteligence.com
