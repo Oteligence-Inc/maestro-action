@@ -350,7 +350,9 @@ theirs to report.
 - After the build is registered, a build that drifts opens the issue: a table of the methods the analysis now
   recommends that the lock does not hold, and the locked methods no longer in the JAR, each with job-manager's full
   count and at most ten names. It also says when the analysis engine or the goals changed since the lock, since a new
-  recommendation may then come from them rather than the JAR.
+  recommendation may then come from them rather than the JAR. While job-manager marks the drift `recommendedHidden`,
+  the table has only the locked-methods column, those two sentences and the invitation to lock again are left out, and
+  the comment-on-change digest covers the locked methods gone alone.
 - Each later build of the service rewrites its body, and adds a comment only when the drift changed (the lock
   version, or any method named; where names are left out, only the counts).
 - A build that shows no drift comments and closes it; a later drift opens a new one.
