@@ -205,7 +205,7 @@ E2E job carrying a 1-minute step or job `timeout-minutes` (or cancel it by hand)
 branch cut from `main` is the control. `e2e.yml` runs the action with `uses: ./` nightly against hosted dev: the CicdTest org's `maestro-action-e2e`
 project, whose `dev` lock was made from the committed `fixtures/order-service-1.0.0.jar`, with a key owned by that
 organization's dedicated `maestro-action-e2e` member. A key that expires, or whose owner is deleted (HTTP 401
-`key_owner_gone`), is replaced with the kit's `action-e2e-key.mjs` (maestro-validation-kit README); it fails unless the
+`key_owner_gone`), is replaced with the kit's `action-e2e-key.mjs` (maestro-validation-kit README). The E2E run fails unless the
 `build-record` output is `recorded` or `matched`, so merge a change here only once hosted dev runs a job-manager that
 serves build records.
 

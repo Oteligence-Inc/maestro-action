@@ -3,7 +3,7 @@ name: E2E
 # End-to-end smoke of the Action through the GitHub action contract (action.yml, INPUT_*
 # injection, step outputs), the layer a direct `node dist/index.js` run skips.
 #
-# It runs against hosted dev (develop.api.oteligence.com) as the CicdTest org, whose project
+# It runs against hosted dev (develop.api.oteligence.com) as the CicdTest org (org_3HAx9GF1gdPBN0Fnq0uFUXHFkvr), whose project
 # `maestro-action-e2e` has a `dev` lock made from fixtures/order-service-1.0.0.jar (the kit
 # instrumentation testbed's order service). The repo secrets MAESTRO_API_KEY (a key scoped to that
 # project's `dev`, owned by the org's dedicated maestro-action-e2e member) and MAESTRO_API_URL feed
