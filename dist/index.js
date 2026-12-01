@@ -33438,7 +33438,9 @@ async function syncDriftIssue(drift, ctx) {
         if (!drifts(s)) {
             for (const i of open) {
                 await gh.call('POST', `/issues/${i.number}/comments`, {
-                    body: `Build ${code(ctx.buildJobId)} of ${code(ctx.service)} shows no drift against ${lockWords(s)}: closing.`,
+                    body: `Build ${code(ctx.buildJobId)} of ${code(ctx.service)} shows no drift against ${lockWords(s)}`
+                        + `${s.recommendedHidden ? ' (the platform does not show the analysis\'s recommendations, so none were compared)' : ''}`
+                        + ': closing.',
                 });
                 await gh.call('PATCH', `/issues/${i.number}`, { state: 'closed', state_reason: 'completed' });
                 core.info(`Drift issue #${i.number} closed: no drift.`);

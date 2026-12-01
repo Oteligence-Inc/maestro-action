@@ -221,6 +221,15 @@ describe('the drift issue', () => {
     expect(text).toContain('This issue closes when a build of this service shows no drift.');
   });
 
+  it('an issue opened for a recommendation closes on a hidden build, saying recommendations were not compared', async () => {
+    const gh = new FakeGitHub();
+    await syncDriftIssue(ADDED, ctx(gh));
+    await syncDriftIssue(drift({ orders: zero }, { recommendedHidden: true }), ctx(gh, { buildJobId: 'job_9' }));
+    expect(gh.issues[0].state).toBe('closed');
+    expect(gh.issues[0].comments).toEqual(['Build `job_9` of `orders` shows no drift against lock v4 (the platform does not '
+      + "show the analysis's recommendations, so none were compared): closing."]);
+  });
+
   it('a later hidden build with the same locked methods gone adds no comment', async () => {
     const gh = new FakeGitHub();
     const hidden = drift({ orders: { lockedNotInJar: { count: 1, keys: ['orders::com.acme.Orders.old'] } } },

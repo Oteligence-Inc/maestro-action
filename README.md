@@ -337,7 +337,8 @@ the step: `fail-on-warnings` applies to peer staleness only, and the build is st
 
 While the platform does not show the scoring engine's recommendations (its `recommendedHidden` drift), job-manager sends
 none: the warnings, the drift issue and the release note name only the locked methods gone, the drift issue has no
-recommended column, and the engine and goals sentences, which explain a recommendation, are left out.
+recommended column, and the engine and goals sentences, which explain a recommendation, are left out. An issue such a
+build closes says that no recommendations were compared.
 
 ### The drift issue
 
