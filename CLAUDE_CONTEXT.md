@@ -131,7 +131,7 @@ included; non-empty strings; each path through `globRefusal`, one linear pass th
    analysis key differs from the `serviceKey` the lock's `registeredJars` recorded for that registration; for a lock
    that recorded none, when the analysis names the JAR differently from the registration; and when a lock from
    before per-JAR keys files a shared-name pair's selection under the shared name.
-9. `reportDeployRun` posts to `.../deploy-runs` at start and end, best-effort. The in-progress
+9. `reportDeployRun` records the CI run: it posts to `.../deploy-runs` (the path and the function name keep the old word) at start and end, best-effort. The in-progress
    report sets the `deployRunProjectUid` state before its request; a completed report sets `deployRunConclusion` before
    its request and clears `deployRunProjectUid` only on a 2xx, so the post step closes a run that was stopped or whose
    final report failed. job-manager's CI matrix reads a `cancelled` conclusion as a cancelled cell.

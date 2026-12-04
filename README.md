@@ -263,7 +263,7 @@ Before step 9 registers the JAR, the Action calls `GET .../staleness` and emits 
 **peer** services *this run* made stale (so they can be re-built). This is the only
 staleness signal that reaches CI/CD-only users.
 
-Each run also appears on the project's CI/CD tab: the Action reports it in progress once the project
+Each run is also kept as a CI run on the project's CI/CD tab: the Action records it in progress once the project
 is resolved and the environment's lock includes the service, and completed with its outcome at the
 end. The Action's post step, which GitHub runs after the job's other steps, closes a run that was left
 open: as **cancelled** when the run was cancelled or stopped by a `timeout-minutes` before the Action
