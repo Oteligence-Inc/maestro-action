@@ -68,7 +68,7 @@ export async function run(): Promise<void> {
       throw new RemovedServiceError(inputs.service, inputs.environment, Object.keys(registered));
     }
 
-    await reportDeployRun(api, inputs, projectUid, 'in_progress', null); // deploy-run: start
+    await reportDeployRun(api, inputs, projectUid, 'in_progress', null); // CI run: start
 
     // [2c] Before the upload, so a build the environment's log policy refuses costs no analysis.
     const root = workspace();
@@ -130,7 +130,7 @@ export async function run(): Promise<void> {
     core.setOutput('build-signature', verified.signature);
     core.setOutput('generated', 'true');
 
-    await reportDeployRun(api, inputs, projectUid, 'completed', 'success'); // deploy-run: done
+    await reportDeployRun(api, inputs, projectUid, 'completed', 'success'); // CI run: done
     core.info('Maestro instrumentation complete.');
   } catch (err) {
     // Graceful degradation (opt-in): the service was removed from the project (not in the env's locked
@@ -173,7 +173,7 @@ export async function run(): Promise<void> {
       await reportDeployRun(api, inputs, projectUid, 'completed', 'success');
       return; // exit 0 — the step succeeds; deploy is not blocked
     }
-    await reportDeployRun(api, inputs, projectUid, 'completed', 'failure'); // deploy-run: failed (best-effort)
+    await reportDeployRun(api, inputs, projectUid, 'completed', 'failure'); // CI run: failed (best-effort)
     core.setFailed(formatError(err));
   }
 }

@@ -30027,7 +30027,7 @@ async function run() {
         if (registered && Object.keys(registered).length > 0 && !(inputs.service in registered)) {
             throw new errors_1.RemovedServiceError(inputs.service, inputs.environment, Object.keys(registered));
         }
-        await (0, reportDeployRun_1.reportDeployRun)(api, inputs, projectUid, 'in_progress', null); // deploy-run: start
+        await (0, reportDeployRun_1.reportDeployRun)(api, inputs, projectUid, 'in_progress', null); // CI run: start
         // [2c] Before the upload, so a build the environment's log policy refuses costs no analysis.
         const root = workspace();
         const ciCheck = await (0, ciCheck_1.logPolicyCheck)(api, projectUid, inputs.environment, inputs.service, root, cfg.lockedVersionUid, {
@@ -30082,7 +30082,7 @@ async function run() {
         core.setOutput('build-record', verified.record);
         core.setOutput('build-signature', verified.signature);
         core.setOutput('generated', 'true');
-        await (0, reportDeployRun_1.reportDeployRun)(api, inputs, projectUid, 'completed', 'success'); // deploy-run: done
+        await (0, reportDeployRun_1.reportDeployRun)(api, inputs, projectUid, 'completed', 'success'); // CI run: done
         core.info('Maestro instrumentation complete.');
     }
     catch (err) {
@@ -30122,7 +30122,7 @@ async function run() {
             await (0, reportDeployRun_1.reportDeployRun)(api, inputs, projectUid, 'completed', 'success');
             return; // exit 0 — the step succeeds; deploy is not blocked
         }
-        await (0, reportDeployRun_1.reportDeployRun)(api, inputs, projectUid, 'completed', 'failure'); // deploy-run: failed (best-effort)
+        await (0, reportDeployRun_1.reportDeployRun)(api, inputs, projectUid, 'completed', 'failure'); // CI run: failed (best-effort)
         core.setFailed((0, errors_1.formatError)(err));
     }
 }
