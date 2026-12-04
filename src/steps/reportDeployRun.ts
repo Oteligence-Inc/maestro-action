@@ -13,7 +13,7 @@ export const PENDING_CONCLUSION_STATE = 'deployRunConclusion';
 
 /**
  * Best-effort: report THIS GitHub workflow run to Maestro so it appears in the project's
- * deploy-run history (GET /api/job-manager/projects/{projectUid}/deploy-runs). The backend
+ * CI run history (GET /api/job-manager/projects/{projectUid}/deploy-runs). The backend
  * upserts by (project, service, environment, provider, runId), so we call it twice, once at start
  * ({@code in_progress}) and once at the end ({@code completed} + conclusion), and the two
  * reports converge on one row; a run that deploys this service to two environments keeps one each.
@@ -67,13 +67,13 @@ export async function reportDeployRun(
   try {
     const res = await api.post(`${envBase(projectUid)}/deploy-runs`, body);
     if (res.statusCode >= 400) {
-      core.warning(`Maestro: deploy-run report returned ${res.statusCode} (non-fatal).`);
+      core.warning(`Maestro: recording the CI run returned ${res.statusCode} (non-fatal).`);
     } else {
-      core.info(`Maestro: reported deploy run ${runId} (${status}${conclusion ? '/' + conclusion : ''}).`);
+      core.info(`Maestro: recorded CI run ${runId} (${status}${conclusion ? '/' + conclusion : ''}).`);
       if (status === 'completed') saveStateSafely(OPEN_RUN_STATE, '');
     }
   } catch (err) {
-    core.warning(`Maestro: failed to report deploy run (non-fatal): ${err instanceof Error ? err.message : String(err)}`);
+    core.warning(`Maestro: failed to record the CI run (non-fatal): ${err instanceof Error ? err.message : String(err)}`);
   }
 }
 
@@ -82,7 +82,7 @@ function saveStateSafely(name: string, value: string): void {
   try {
     core.saveState(name, value);
   } catch (err) {
-    core.warning(`Maestro: could not record deploy-run state (non-fatal): ${err instanceof Error ? err.message : String(err)}`);
+    core.warning(`Maestro: could not record CI run state (non-fatal): ${err instanceof Error ? err.message : String(err)}`);
   }
 }
 

@@ -21,6 +21,30 @@ function get(url: string): Promise<{ status: number; body: string }> {
   });
 }
 
+/** Resolves once the proxy's stdout names readyPort; rejects with its stderr when it exits first. */
+function started(proxy: ChildProcess, readyPort: string, onOut: (s: string) => void): Promise<void> {
+  let out = '';
+  let err = '';
+  return new Promise((resolve, reject) => {
+    proxy.stderr?.on('data', (d) => (err += String(d)));
+    proxy.stdout?.on('data', (d) => {
+      out += String(d);
+      onOut(String(d));
+      if (out.includes(readyPort)) resolve();
+    });
+    proxy.on('exit', (code) => reject(new Error(`proxy exited ${code}: ${err.trim()}`)));
+  });
+}
+
+/** Kills the proxy and waits for it to exit, so the next block's proxy can bind the same fixed ports. */
+function stopped(proxy: ChildProcess | undefined): Promise<void> {
+  if (!proxy || proxy.exitCode !== null || proxy.signalCode !== null) return Promise.resolve();
+  return new Promise((r) => {
+    proxy.once('exit', () => r());
+    proxy.kill();
+  });
+}
+
 function listening(port: number, host = '127.0.0.1'): Promise<boolean> {
   return new Promise((resolve) => {
     const s = net.connect(port, host);
@@ -53,17 +77,11 @@ describe('devstack-tls-proxy fronting a private-cloud gateway', () => {
       env: { ...process.env, TLS_PROXY_GATEWAY: `127.0.0.1:${upstreamPort}`, TLS_PROXY_S3: 'none' },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
-    await new Promise<void>((resolve, reject) => {
-      proxy.stdout?.on('data', (d) => {
-        banner += String(d);
-        if (banner.includes('8443')) resolve();
-      });
-      proxy.on('exit', (code) => reject(new Error(`proxy exited ${code}`)));
-    });
+    await started(proxy, '8443', (s) => (banner += s));
   });
 
   afterAll(async () => {
-    proxy?.kill();
+    await stopped(proxy);
     await new Promise<void>((r) => upstream.close(() => r()));
     fs.rmSync(dir, { recursive: true, force: true });
   });
@@ -109,17 +127,11 @@ describe('devstack-tls-proxy flipping a byte on request, for the refusal test', 
         TLS_PROXY_TAMPER: 'collector-config.yaml' },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
-    await new Promise<void>((resolve, reject) => {
-      proxy.stdout?.on('data', (d) => {
-        output += String(d);
-        if (output.includes('9443')) resolve();
-      });
-      proxy.on('exit', (code) => reject(new Error(`proxy exited ${code}`)));
-    });
+    await started(proxy, '9443', (s) => (output += s));
   });
 
   afterAll(async () => {
-    proxy?.kill();
+    await stopped(proxy);
     await new Promise<void>((r) => upstream.close(() => r()));
     fs.rmSync(dir, { recursive: true, force: true });
   });
