@@ -75,7 +75,7 @@ describe('the log policy check', () => {
     expect(core.setFailed).not.toHaveBeenCalled();
   });
 
-  it('stops the run before the upload when the check fails it, and reports the deploy run failed', async () => {
+  it('stops the run before the upload when the check fails it, and records the CI run failed', async () => {
     (logPolicyCheck as jest.Mock).mockRejectedValue(new UserError('Log policy check failed for fundtransfer in dev'));
     await run();
     expect(uploadJar).not.toHaveBeenCalled();
@@ -83,7 +83,7 @@ describe('the log policy check', () => {
     expect(reportDeployRun).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), 'proj_1', 'completed', 'failure');
   });
 
-  it('runs only the check in check-only mode: no lock read, upload, build or deploy run', async () => {
+  it('runs only the check in check-only mode: no lock read, upload, build or CI run record', async () => {
     (parseInputs as jest.Mock).mockReturnValue({ ...inputs, checkOnly: true });
     await run();
     expect(checkOnly).toHaveBeenCalled();
@@ -93,7 +93,7 @@ describe('the log policy check', () => {
     expect(core.setFailed).not.toHaveBeenCalled();
   });
 
-  it('only reports the deploy in report-deploy mode: no lock read, upload, build or deploy run', async () => {
+  it('only reports the deploy in report-deploy mode: no lock read, upload, build or CI run record', async () => {
     (parseInputs as jest.Mock).mockReturnValue({ ...inputs, reportDeploy: true, buildJobId: 'job_1' });
     await run();
     expect(reportDeploy).toHaveBeenCalled();
@@ -337,7 +337,7 @@ it('warns about nothing when the analysis left nothing out', async () => {
   expect(core.warning).not.toHaveBeenCalledWith(expect.stringContaining('Before you deploy'));
 });
 
-describe('the deploy-run reports the post step relies on', () => {
+describe('the CI run records the post step relies on', () => {
   const reports = () => (reportDeployRun as jest.Mock).mock.calls.map((c) => [c[2], c[3], c[4]]);
 
   beforeEach(() => {

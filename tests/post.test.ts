@@ -63,5 +63,5 @@ it('warns when the inputs no longer parse', async () => {
   (parseInputs as jest.Mock).mockImplementation(() => { throw new UserError('api-url must use https://'); });
   await expect(post()).resolves.toBeUndefined();
   expect(auth).not.toHaveBeenCalled();
-  expect(core.warning).toHaveBeenCalledWith(expect.stringContaining('could not report the deploy run as cancelled'));
+  expect(core.warning).toHaveBeenCalledWith(expect.stringContaining('could not record the CI run as cancelled'));
 });

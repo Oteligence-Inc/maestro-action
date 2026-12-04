@@ -79,6 +79,7 @@ it('sends conclusion + completedAt on the completed report', async () => {
   expect(seen.conclusion).toBe('success');
   expect(seen.completedAt).toBeDefined();
   expect(seen.startedAt).toBeUndefined();
+  expect(core.info).toHaveBeenCalledWith('Maestro: recorded CI run 123456 (completed/success).');
 });
 
 it('is best-effort: does not throw when the endpoint returns an error', async () => {
@@ -140,7 +141,7 @@ describe('the run state the post step reads', () => {
 
     await reportDeployRun(client(), inputs, 'proj_1', 'completed', 'success');
 
-    expect(core.warning).toHaveBeenCalledWith(expect.stringContaining('failed to report deploy run'));
+    expect(core.warning).toHaveBeenCalledWith(expect.stringContaining('failed to record the CI run'));
     expect(core.saveState).not.toHaveBeenCalledWith(OPEN_RUN_STATE, '');
   });
 
@@ -152,7 +153,7 @@ describe('the run state the post step reads', () => {
     await expect(reportDeployRun(client(), inputs, 'proj_1', 'in_progress', null)).resolves.toBeUndefined();
 
     expect(sent).toBe(true);
-    expect(core.warning).toHaveBeenCalledWith(expect.stringContaining('could not record deploy-run state'));
+    expect(core.warning).toHaveBeenCalledWith(expect.stringContaining('could not record CI run state'));
   });
 
   it('records nothing outside a GitHub Actions run, where no post step will report', async () => {

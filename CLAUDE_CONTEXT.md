@@ -9,7 +9,7 @@ extension bundle and configs on the runner for their image build. All analysis a
 | Path | Purpose |
 |---|---|
 | `action.yml` | Inputs, outputs, `runs: using: 'node24'`, `main` `dist/index.js` and `post` `dist/post/index.js` (no `post-if`, so it runs on every outcome). |
-| `src/index.ts` | `run()`: the step order below, the removed-service guard, the two opt-in degradations (`skip-on-removed-service`, `skip-generate-on-inactive`), and the deploy-run report at start and end. `check-only` and `report-deploy` branch off right after `auth`. |
+| `src/index.ts` | `run()`: the step order below, the removed-service guard, the two opt-in degradations (`skip-on-removed-service`, `skip-generate-on-inactive`), and the CI run report at start and end. `check-only` and `report-deploy` branch off right after `auth`. |
 | `src/post.ts`, `src/postMain.ts` | The post step, its own bundle so it can never run the pipeline. `post()` acts only while `deployRunProjectUid` is set (a run Maestro has not accepted as completed): it re-authenticates and reports the run completed with the `deployRunConclusion` the main step last tried to send, or `cancelled` when the main step was stopped before it got that far (a cancel, or a timeout, which therefore reads as cancelled). Warns when it cannot report, and never fails the step. |
 | `src/inputs.ts` | `parseInputs`: reads the inputs, requires `project` or `project-id` and `api-url` (there is no default API), refuses `check-only` with `report-deploy`, drops the `service` and `jars` requirement in either mode, and under `report-deploy` requires a `build-job-id` of letters, digits, `-` and `_`; and holds `api-url` to `https://` on an `*.oteligence.com` host, or, when `trusted-api-host` names a hostname, on exactly that host. |
 | `src/steps/reportDeploy.ts` | The `report-deploy` run: `reportDeploy` posts `{buildJobId, run}` to `POST /api/job-manager/projects/{uid}/envs/{env}/deploy-reports`, where `run` is `githubRun()` (provider, repository, `runId`, and, when well-formed, `runAttempt`, `commitSha`, `url` (https servers only), `workflow`; null outside a GitHub Actions run, which is a refusal without a request). 201 is `recorded`, 200 `already-recorded`; any other answer is a refusal worded from the response's `code` (`REASONS`), never its raw body. A refusal warns and sets `deploy-report` to `refused`, or throws a `UserError` under `require-deploy-report`. |
@@ -39,13 +39,13 @@ included; non-empty strings; each path through `globRefusal`, one linear pass th
    `GET /api/job-manager/projects/{uid}/envs/{env}/locked`, whose `uid` is the `lockedVersionUid` (read with the selection, so a lock taken between two reads cannot pair one version's selection with the next one's uid; `.../versions`, newest first, only when job-manager returns no `uid`).
    A 404 on `locked` means the environment does not exist; a 200 with `data: null` means it was never locked; an empty
    or unparseable 200 is reported as an empty response.
-2b. `logPolicyCheck`, after the in-progress deploy-run report and before the upload: `off` returns null after emitting the AOT cache, agent and extension notes for the files the mapping gives the service; outside a git
+2b. `logPolicyCheck`, after the in-progress CI run report and before the upload: `off` returns null after emitting the AOT cache, agent and extension notes for the files the mapping gives the service; outside a git
    checkout it warns and returns null (the build then carries no check), except in `FAIL` mode, where it throws
    because job-manager would refuse a build with no check; a mode that fails the findings throws a `UserError`, so
    nothing is uploaded. The result goes on the build submit as `requestJson.ciCheck`. With `check-only` set,
    `run()` calls `checkOnly` right after `auth` (step 1) and returns, so steps 2 to 7 never run.
    With `report-deploy` set, `run()` calls `reportDeploy` right after `auth` and returns the same way: no lock read,
-   upload, build or deploy-run report. The project is resolved by `resolveProjectUid`, not the lock.
+   upload, build or CI run report. The project is resolved by `resolveProjectUid`, not the lock.
 3. The removed-service guard: once the lock's `registeredJars` is non-empty, a `service` input it does not contain is
    refused before any upload, listing the registered names.
 4. `uploadJar`: the glob's matches, sorted, go through `pickJar`, which uploads a single match whatever its name and,
@@ -201,7 +201,7 @@ Maestro step takes against hosted dev (about 20 seconds), so cancelling an E2E r
 has finished, and fractional `timeout-minutes` values do not fire. The step must be held open: push a
 throwaway branch whose `dist/index.js` sleeps after the in-progress report, with a push-triggered copy of the
 E2E job carrying a 1-minute step or job `timeout-minutes` (or cancel it by hand), read the run's
-`Post Run ./` log and job-manager's `Recorded deploy run` lines, and delete the branch afterwards. The same
+`Post Run ./` log and job-manager's `Recorded CI run` lines, and delete the branch afterwards. The same
 branch cut from `main` is the control. `e2e.yml` runs the action with `uses: ./` nightly against hosted dev: the CicdTest org's `maestro-action-e2e`
 project, whose `dev` lock was made from the committed `fixtures/order-service-1.0.0.jar`, with a key owned by that
 organization's dedicated `maestro-action-e2e` member. A key that expires, or whose owner is deleted (HTTP 401

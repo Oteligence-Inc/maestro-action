@@ -18,6 +18,6 @@ it('does nothing, and succeeds, when the main step left no run open', () => {
 it('never runs the pipeline: with a run open and no inputs it warns and succeeds', () => {
   const r = runPost({ STATE_deployRunProjectUid: 'proj_1' });
   expect(r.status).toBe(0);
-  expect(r.stdout).toContain('::warning::Maestro: could not report the deploy run as cancelled');
+  expect(r.stdout).toContain('::warning::Maestro: could not record the CI run as cancelled');
   expect(r.stdout).not.toContain('::error::');
 });
