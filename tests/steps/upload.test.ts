@@ -46,7 +46,8 @@ const cfg: ResolvedConfig = {
 const inputs = { service: 'payment-service', environment: 'prod', jarsGlob } as Inputs;
 
 // The environment's registrations now, which differ from the lock's snapshot above: order-service ships a newer JAR,
-// audit-service was registered after the lock, and the lock's legacy-service is no longer registered.
+// audit-service was registered after the lock (so the lock neither builds nor bills it), and the lock's legacy-service
+// is no longer registered.
 const REGISTERED = [
   { serviceName: 'audit-service', sha: 'auditsha', artifactUid: 'art_audit' },
   { serviceName: 'inventory-service', sha: 'invsha', artifactUid: null },
@@ -92,13 +93,13 @@ it('uploads the changed JAR, names each peer by its registered artifactUid (else
   expect(result.mustUpload).toBe(true);
   expect(s3.isDone()).toBe(true);
   expect(read.isDone()).toBe(true);
-  // batch request shape: our jar uploads; each peer is referenced at the JAR the environment registers now, by uid
-  // where it has one; not the lock's older JAR, and not a lock entry no longer registered
+  // batch request shape: our jar uploads; each service the lock holds is referenced at the JAR the environment
+  // registers now, by uid where it has one; not the lock's older JAR, not a lock entry no longer registered, and not a
+  // service registered after the lock
   expect(batchBody.projectId).toBe('proj_1');
   expect(batchBody.files[0]).toMatchObject({ sha256: JAR_SHA, referenceExistingOnly: false });
   const peers = batchBody.files.filter((f: any) => f.referenceExistingOnly === true);
   expect(peers).toEqual([
-    { fileName: 'audit-service.jar', fileSizeInBytes: 1, sha256: 'auditsha', referenceExistingOnly: true, artifactUid: 'art_audit' },
     { fileName: 'inventory-service.jar', fileSizeInBytes: 1, sha256: 'invsha', referenceExistingOnly: true },
     { fileName: 'order-service.jar', fileSizeInBytes: 1, sha256: 'ordersha-v2', referenceExistingOnly: true, artifactUid: 'art_order_v2' },
     { fileName: 'shipping-service.jar', fileSizeInBytes: 1, referenceExistingOnly: true, artifactUid: 'art_ship' },

@@ -13,10 +13,11 @@ import { envPath } from './resolveConfig';
  * so the server can build the env-wide cross-service graph from one upload. Then PUT the bytes
  * (if mustUpload) and confirm.
  *
- * A peer is named by the JAR the environment registers for it now (GET .../envs/{env}/services), not the one the lock
- * froze, so the analysis's cross-service graph, and the signatures that mark a peer stale, are those of the JARs
- * deployed. Its artifactUid file-service resolves in any of the org's projects and refuses with a 404 when it is gone;
- * a registration with no uid is matched by its SHA in this project and skipped on a miss.
+ * The peers are the services the lock holds, each named by the JAR the environment registers for it now
+ * (GET .../envs/{env}/services), not the one the lock froze, so the analysis's cross-service graph, and the signatures
+ * that mark a peer stale, are those of the JARs deployed. A service registered after the lock is not referenced: the
+ * lock neither builds nor bills it. Its artifactUid file-service resolves in any of the org's projects and refuses
+ * with a 404 when it is gone; a registration with no uid is matched by its SHA in this project and skipped on a miss.
  * One JAR per invocation: see pickJar for a glob that matches several.
  */
 export async function uploadJar(api: MaestroApi, inputs: Inputs, cfg: ResolvedConfig): Promise<UploadResult> {
@@ -41,10 +42,12 @@ export async function uploadJar(api: MaestroApi, inputs: Inputs, cfg: ResolvedCo
     referenceExistingOnly: boolean;
     artifactUid?: string;
   }> = [{ fileName, fileSizeInBytes: sizeBytes, sha256: sha, referenceExistingOnly: false }];
+  const locked = cfg.locked.registeredJars ?? {};
   const own = registered.find((r) => r.serviceName === inputs.service);
   for (const info of registered) {
     const peerService = info.serviceName;
     if (!peerService || peerService === inputs.service || (!info.sha && !info.artifactUid)) continue;
+    if (!Object.prototype.hasOwnProperty.call(locked, peerService)) continue;
     // A leftover registration of this service under another name is its previous JAR, not a peer.
     if (own?.artifactUid && info.artifactUid === own.artifactUid) continue;
     files.push({

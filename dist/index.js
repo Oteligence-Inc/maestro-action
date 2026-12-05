@@ -34331,9 +34331,17 @@ async function warnStalePeers(api, inputs, cfg, analysisJobId, failOnWarnings) {
         core.debug(`Staleness check failed (non-fatal): ${e.message}`);
         return;
     }
-    const stalePeers = services
-        .filter((s) => s.status === 'stale' && s.service !== inputs.service && s.triggeredBy?.jobId === analysisJobId)
-        .map((s) => s.service);
+    // The peers read at their registered JARs, so an analysis also sees a peer's own change that no earlier analysis
+    // saw. A run whose own service's calls did not change (its signature fresh, or changed by another analysis) made
+    // no peer stale.
+    const own = services.find((s) => s.service === inputs.service);
+    const ownUnchanged = own !== undefined &&
+        (own.status === 'fresh' || (own.status === 'stale' && own.triggeredBy?.jobId !== analysisJobId));
+    const stalePeers = ownUnchanged
+        ? []
+        : services
+            .filter((s) => s.status === 'stale' && s.service !== inputs.service && s.triggeredBy?.jobId === analysisJobId)
+            .map((s) => s.service);
     if (stalePeers.length === 0) {
         core.info('No peer services were made stale by this run.');
         return;
@@ -34569,10 +34577,11 @@ const resolveConfig_1 = __nccwpck_require__(749);
  * so the server can build the env-wide cross-service graph from one upload. Then PUT the bytes
  * (if mustUpload) and confirm.
  *
- * A peer is named by the JAR the environment registers for it now (GET .../envs/{env}/services), not the one the lock
- * froze, so the analysis's cross-service graph, and the signatures that mark a peer stale, are those of the JARs
- * deployed. Its artifactUid file-service resolves in any of the org's projects and refuses with a 404 when it is gone;
- * a registration with no uid is matched by its SHA in this project and skipped on a miss.
+ * The peers are the services the lock holds, each named by the JAR the environment registers for it now
+ * (GET .../envs/{env}/services), not the one the lock froze, so the analysis's cross-service graph, and the signatures
+ * that mark a peer stale, are those of the JARs deployed. A service registered after the lock is not referenced: the
+ * lock neither builds nor bills it. Its artifactUid file-service resolves in any of the org's projects and refuses
+ * with a 404 when it is gone; a registration with no uid is matched by its SHA in this project and skipped on a miss.
  * One JAR per invocation: see pickJar for a glob that matches several.
  */
 async function uploadJar(api, inputs, cfg) {
@@ -34590,10 +34599,13 @@ async function uploadJar(api, inputs, cfg) {
     const registered = await registeredJars(api, cfg.projectUid, inputs.environment);
     // the changed jar (uploaded) + each peer at its registered JAR (referenced)
     const files = [{ fileName, fileSizeInBytes: sizeBytes, sha256: sha, referenceExistingOnly: false }];
+    const locked = cfg.locked.registeredJars ?? {};
     const own = registered.find((r) => r.serviceName === inputs.service);
     for (const info of registered) {
         const peerService = info.serviceName;
         if (!peerService || peerService === inputs.service || (!info.sha && !info.artifactUid))
+            continue;
+        if (!Object.prototype.hasOwnProperty.call(locked, peerService))
             continue;
         // A leftover registration of this service under another name is its previous JAR, not a peer.
         if (own?.artifactUid && info.artifactUid === own.artifactUid)

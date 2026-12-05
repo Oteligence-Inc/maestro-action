@@ -52,7 +52,8 @@ included; non-empty strings; each path through `globRefusal`, one linear pass th
    of several, sets aside `original-*.jar|war`, `*-plain.jar|war`, `*-sources.jar`, `*-javadoc.jar` and `*-tests.jar`,
    refusing unless exactly one remains; `GET .../envs/{env}/services`, the environment's registrations now (any
    failure or a body with no list stops the run before the upload); `POST /api/file/artifact/upload/batch` with this
-   JAR plus every other registration, each named by the `artifactUid` it registers now, not the one the lock recorded,
+   JAR plus every other registration of a service the lock holds (one registered after the lock is neither built nor
+   billed by it, so it is left out), each named by the `artifactUid` it registers now, not the one the lock recorded,
    so the analysis's cross-service graph and the staleness signatures it writes are those of the deployed JARs
    (resolved in any of the org's projects for an organization key, in the key's own project for a scoped one, where
    another project's is a 403 `key_scope`; a 404 when gone) or, for a registration with none, by SHA in this project
@@ -129,7 +130,9 @@ included; non-empty strings; each path through `globRefusal`, one linear pass th
    A refusal is a `BuildVerificationError` (a `UserError`), the downloaded files (the bundle and both configs) are
    deleted, and nothing registers.
 8. `warnStalePeers`: `.../envs/{env}/staleness`, warning (or failing, with `fail-on-warnings`) for peers this run's
-   analysis made stale (`triggeredBy.jobId`, which names the analysis that last changed a peer's signature). It runs
+   analysis made stale (`triggeredBy.jobId`, which names the analysis that last changed a peer's signature), and only
+   when the run's own service's signature changed in the same analysis (its own row stale by this analysis, or with no
+   signature to compare): otherwise the peer's change is its own, seen first by this run. It runs
    before the registration, so a run it fails registers nothing; the build's own signature is stamped by job-manager
    when the registration names the build (`jobId`), never by the build.
    `registerJarForEnv`: `PUT .../envs/{env}/services/{service}/jar` under the `service` input. It warns when the

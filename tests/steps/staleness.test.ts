@@ -23,13 +23,43 @@ function reply(services: any[]) {
 afterEach(() => nock.cleanAll());
 
 it('warns about a peer this run made stale (triggeredBy.jobId === analysis job)', async () => {
+  // Before the registration stamps it, the run's own service reads stale too when its calls changed.
   reply([
     { service: 'order-service', status: 'stale', triggeredBy: { service: 'payment-service', jobId: 'job_a' } },
-    { service: 'payment-service', status: 'fresh' },
+    { service: 'payment-service', status: 'stale', triggeredBy: { service: 'payment-service', jobId: 'job_a' } },
   ]);
   await warnStalePeers(client(), inputs, cfg, 'job_a', false);
   expect(core.warning).toHaveBeenCalledTimes(1);
   expect((core.warning as jest.Mock).mock.calls[0][0]).toContain('order-service');
+});
+
+it('blames no peer when the run\'s own calls did not change: its own signature is fresh', async () => {
+  // The analysis read order-service at its newly registered JAR, a change of order-service's own.
+  reply([
+    { service: 'order-service', status: 'stale', triggeredBy: { jobId: 'job_a' } },
+    { service: 'payment-service', status: 'fresh' },
+  ]);
+  await warnStalePeers(client(), inputs, cfg, 'job_a', true);
+  expect(core.warning).not.toHaveBeenCalled();
+  expect(core.info).toHaveBeenCalledWith('No peer services were made stale by this run.');
+});
+
+it('blames no peer when the run\'s own signature was changed by another analysis', async () => {
+  reply([
+    { service: 'order-service', status: 'stale', triggeredBy: { jobId: 'job_a' } },
+    { service: 'payment-service', status: 'stale', triggeredBy: { jobId: 'job_older' } },
+  ]);
+  await warnStalePeers(client(), inputs, cfg, 'job_a', true);
+  expect(core.warning).not.toHaveBeenCalled();
+});
+
+it('blames the peer when the run\'s own service has no recorded signature to compare', async () => {
+  reply([
+    { service: 'order-service', status: 'stale', triggeredBy: { jobId: 'job_a' } },
+    { service: 'payment-service', status: 'unknown' },
+  ]);
+  await warnStalePeers(client(), inputs, cfg, 'job_a', false);
+  expect(core.warning).toHaveBeenCalledTimes(1);
 });
 
 it('does NOT warn about peers staled by an EARLIER run (different jobId)', async () => {

@@ -313,11 +313,12 @@ This run changed the cross-service graph and made these peer services stale:
 order-service. Re-run each one's CI to refresh its instrumentation.
 ```
 
-The analysis reads each peer at the JAR the environment registers for it now (its deployed build), not the one the
-lock recorded, so a peer is stale when its deployed extension was built before a change to the calls between the
-two, and the mark names the run whose change made it stale. A service's own extension counts as current only once its
-run registers the build, so a run that stops earlier leaves its mark as it was; a peer's mark clears when its own run
-registers.
+The analysis reads each service the lock holds at the JAR the environment registers for it now (its deployed build),
+not the one the lock recorded, so a peer is stale when its deployed extension was built before a change to the calls
+between the two. The warning names a peer only when this run's own service's calls changed too, so a peer's own
+change, seen first by this run's analysis, is not blamed on it. A service's own extension counts as current only once
+its run registers the build, so a run that stops earlier leaves its mark as it was; a peer's mark clears when its own
+run registers.
 
 Set `fail-on-warnings: true` to make that a hard failure instead. The check runs before the JAR is registered, so a
 run it stops leaves the environment's registered JAR as it was.

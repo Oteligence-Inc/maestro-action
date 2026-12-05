@@ -35,9 +35,18 @@ export async function warnStalePeers(
     return;
   }
 
-  const stalePeers = services
-    .filter((s) => s.status === 'stale' && s.service !== inputs.service && s.triggeredBy?.jobId === analysisJobId)
-    .map((s) => s.service);
+  // The peers read at their registered JARs, so an analysis also sees a peer's own change that no earlier analysis
+  // saw. A run whose own service's calls did not change (its signature fresh, or changed by another analysis) made
+  // no peer stale.
+  const own = services.find((s) => s.service === inputs.service);
+  const ownUnchanged =
+    own !== undefined &&
+    (own.status === 'fresh' || (own.status === 'stale' && own.triggeredBy?.jobId !== analysisJobId));
+  const stalePeers = ownUnchanged
+    ? []
+    : services
+        .filter((s) => s.status === 'stale' && s.service !== inputs.service && s.triggeredBy?.jobId === analysisJobId)
+        .map((s) => s.service);
 
   if (stalePeers.length === 0) {
     core.info('No peer services were made stale by this run.');
