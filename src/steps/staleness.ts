@@ -5,13 +5,13 @@ import { UserError } from '../util/errors';
 import { envPath } from './resolveConfig';
 
 /**
- * New in v6 (v1-mandatory, Action-side): after the run, report which PEER services
- * this run made stale. The current CCG signature is re-stamped by the ANALYSIS job, so a
- * peer is "made stale by this run" when its staleness `triggeredBy.jobId` equals our
- * analysis job id. This is the only staleness signal that reaches CI/CD-only users.
+ * After the build, report which PEER services this run made stale. Each registration's current signature keeps the
+ * job id of the analysis that last changed it, so this run's analysis made a peer stale when the peer's
+ * `triggeredBy.jobId` is that analysis and the analysis also changed this run's own service. This is the only
+ * staleness signal that reaches CI/CD-only users.
  *
  * Best-effort: a staleness read failure (e.g. the feature flag is off) is logged at debug
- * and never fails the build — unless `fail-on-warnings` is set and real peers were staled.
+ * and never fails the build, unless `fail-on-warnings` is set and real peers were staled.
  */
 export async function warnStalePeers(
   api: MaestroApi,
@@ -35,9 +35,21 @@ export async function warnStalePeers(
     return;
   }
 
-  const stalePeers = services
-    .filter((s) => s.status === 'stale' && s.service !== inputs.service && s.triggeredBy?.jobId === analysisJobId)
-    .map((s) => s.service);
+  // A peer's signature can change without this service changing (another service's registration, or another run's
+  // analysis), so this run blames only when its own analysis changed its own service's signature. A service with no
+  // signature to compare yet (absent, or unknown) is a first deploy, whose calls are all new.
+  const own = services.find((s) => s.service === inputs.service);
+  const changedOwn =
+    own === undefined ||
+    own.status === 'unknown' ||
+    (own.status === 'stale' && own.triggeredBy?.jobId === analysisJobId);
+  const stalePeers = changedOwn
+    ? services
+        .filter(
+          (s) => s.status === 'stale' && s.service !== inputs.service && s.triggeredBy?.jobId === analysisJobId,
+        )
+        .map((s) => s.service)
+    : [];
 
   if (stalePeers.length === 0) {
     core.info('No peer services were made stale by this run.');
@@ -46,7 +58,8 @@ export async function warnStalePeers(
 
   const msg =
     `This run changed the cross-service graph and made these peer services stale: ${stalePeers.join(', ')}. ` +
-    `Re-run each one's CI (e.g. \`gh workflow run deploy.yml\`) to refresh its instrumentation.`;
+    `Once this service's JAR is registered, re-run each one's CI (e.g. \`gh workflow run deploy.yml\`) to refresh its ` +
+    `instrumentation.`;
   core.warning(msg);
   if (failOnWarnings) {
     throw new UserError(`fail-on-warnings: ${msg}`);

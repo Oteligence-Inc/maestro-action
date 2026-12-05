@@ -34309,13 +34309,13 @@ const core = __importStar(__nccwpck_require__(7484));
 const errors_1 = __nccwpck_require__(17);
 const resolveConfig_1 = __nccwpck_require__(749);
 /**
- * New in v6 (v1-mandatory, Action-side): after the run, report which PEER services
- * this run made stale. The current CCG signature is re-stamped by the ANALYSIS job, so a
- * peer is "made stale by this run" when its staleness `triggeredBy.jobId` equals our
- * analysis job id. This is the only staleness signal that reaches CI/CD-only users.
+ * After the build, report which PEER services this run made stale. Each registration's current signature keeps the
+ * job id of the analysis that last changed it, so this run's analysis made a peer stale when the peer's
+ * `triggeredBy.jobId` is that analysis and the analysis also changed this run's own service. This is the only
+ * staleness signal that reaches CI/CD-only users.
  *
  * Best-effort: a staleness read failure (e.g. the feature flag is off) is logged at debug
- * and never fails the build — unless `fail-on-warnings` is set and real peers were staled.
+ * and never fails the build, unless `fail-on-warnings` is set and real peers were staled.
  */
 async function warnStalePeers(api, inputs, cfg, analysisJobId, failOnWarnings) {
     let services = [];
@@ -34331,15 +34331,25 @@ async function warnStalePeers(api, inputs, cfg, analysisJobId, failOnWarnings) {
         core.debug(`Staleness check failed (non-fatal): ${e.message}`);
         return;
     }
-    const stalePeers = services
-        .filter((s) => s.status === 'stale' && s.service !== inputs.service && s.triggeredBy?.jobId === analysisJobId)
-        .map((s) => s.service);
+    // A peer's signature can change without this service changing (another service's registration, or another run's
+    // analysis), so this run blames only when its own analysis changed its own service's signature. A service with no
+    // signature to compare yet (absent, or unknown) is a first deploy, whose calls are all new.
+    const own = services.find((s) => s.service === inputs.service);
+    const changedOwn = own === undefined ||
+        own.status === 'unknown' ||
+        (own.status === 'stale' && own.triggeredBy?.jobId === analysisJobId);
+    const stalePeers = changedOwn
+        ? services
+            .filter((s) => s.status === 'stale' && s.service !== inputs.service && s.triggeredBy?.jobId === analysisJobId)
+            .map((s) => s.service)
+        : [];
     if (stalePeers.length === 0) {
         core.info('No peer services were made stale by this run.');
         return;
     }
     const msg = `This run changed the cross-service graph and made these peer services stale: ${stalePeers.join(', ')}. ` +
-        `Re-run each one's CI (e.g. \`gh workflow run deploy.yml\`) to refresh its instrumentation.`;
+        `Once this service's JAR is registered, re-run each one's CI (e.g. \`gh workflow run deploy.yml\`) to refresh its ` +
+        `instrumentation.`;
     core.warning(msg);
     if (failOnWarnings) {
         throw new errors_1.UserError(`fail-on-warnings: ${msg}`);
@@ -34562,15 +34572,18 @@ const glob_1 = __nccwpck_require__(1363);
 const api_1 = __nccwpck_require__(6879);
 const sha_1 = __nccwpck_require__(634);
 const errors_1 = __nccwpck_require__(17);
+const resolveConfig_1 = __nccwpck_require__(749);
 /**
  * [3-5] Resolve the jars glob, then init a batch upload that uploads THIS service's
  * (changed) JAR bytes and references the env's other registered services (referenceExistingOnly)
  * so the server can build the env-wide cross-service graph from one upload. Then PUT the bytes
  * (if mustUpload) and confirm.
  *
- * A peer is named by the artifactUid the lock froze, which file-service resolves in any of the
- * org's projects and refuses with a 404 when it is gone. A lock entry with no uid is matched by
- * its SHA in this project and skipped on a miss.
+ * The peers are the services the lock holds, each named by the JAR the environment registers for it now
+ * (GET .../envs/{env}/services), not the one the lock froze, so the analysis's cross-service graph, and the signatures
+ * that mark a peer stale, are those of the JARs deployed. A service registered after the lock is not referenced: the
+ * lock neither builds nor bills it. Its artifactUid file-service resolves in any of the org's projects and refuses
+ * with a 404 when it is gone; a registration with no uid is matched by its SHA in this project and skipped on a miss.
  * One JAR per invocation: see pickJar for a glob that matches several.
  */
 async function uploadJar(api, inputs, cfg) {
@@ -34585,15 +34598,23 @@ async function uploadJar(api, inputs, cfg) {
     const sizeBytes = fs.statSync(jarPath).size;
     const sha = await (0, sha_1.sha256File)(jarPath);
     core.info(`JAR ${fileName} sha256=${sha}`);
-    // changed jar (upload) + peers from the locked config (reference by SHA)
+    const registered = await registeredJars(api, cfg.projectUid, inputs.environment);
+    // the changed jar (uploaded) + each peer at its registered JAR (referenced)
     const files = [{ fileName, fileSizeInBytes: sizeBytes, sha256: sha, referenceExistingOnly: false }];
-    const registered = cfg.locked.registeredJars ?? {};
-    const own = registered[inputs.service];
-    for (const [peerService, info] of Object.entries(registered)) {
-        if (peerService === inputs.service || (!info?.sha && !info?.artifactUid))
+    const locked = cfg.locked.registeredJars ?? {};
+    // This service's JARs: the one it registers now and the one the lock froze, which a leftover registration of it
+    // under another name still holds once the service has registered a newer one.
+    const ownArtifacts = new Set([registered.find((r) => r.serviceName === inputs.service)?.artifactUid, locked[inputs.service]?.artifactUid].filter((uid) => !!uid));
+    const notLocked = [];
+    for (const info of registered) {
+        const peerService = info.serviceName;
+        if (!peerService || peerService === inputs.service || (!info.sha && !info.artifactUid))
             continue;
-        // A leftover registration of this service under another name is its previous JAR, not a peer.
-        if (own?.artifactUid && info.artifactUid === own.artifactUid)
+        if (!Object.prototype.hasOwnProperty.call(locked, peerService)) {
+            notLocked.push(peerService);
+            continue;
+        }
+        if (info.artifactUid && ownArtifacts.has(info.artifactUid))
             continue;
         files.push({
             fileName: `${peerService}.jar`,
@@ -34602,6 +34623,14 @@ async function uploadJar(api, inputs, cfg) {
             referenceExistingOnly: true,
             ...(info.artifactUid ? { artifactUid: info.artifactUid } : {}),
         });
+    }
+    const registeredNames = new Set(registered.map((r) => r.serviceName));
+    const notRegistered = Object.keys(locked).filter((name) => name !== inputs.service && !registeredNames.has(name));
+    if (notLocked.length > 0) {
+        core.info(`Not in this analysis, registered after the lock: ${notLocked.sort().join(', ')}.`);
+    }
+    if (notRegistered.length > 0) {
+        core.info(`Not in this analysis, held by the lock but no longer registered: ${notRegistered.sort().join(', ')}.`);
     }
     const batchRes = await api.post('/api/file/artifact/upload/batch', {
         files,
@@ -34639,6 +34668,15 @@ async function uploadJar(api, inputs, cfg) {
         sizeBytes,
         mustUpload,
     };
+}
+/** The environment's registrations now: each service's registered JAR, which the build's peers are named by. */
+async function registeredJars(api, projectUid, environment) {
+    const res = await api.get(`${(0, resolveConfig_1.envPath)(projectUid, environment)}/services`);
+    (0, api_1.expectOk)(res, 'registered services');
+    const rows = res.body?.data;
+    if (!Array.isArray(rows))
+        throw new errors_1.UserError('The registered services response held no list.');
+    return rows;
 }
 /** File names a build leaves beside the runnable JAR or WAR: Maven shade's original, Gradle Boot's plain archive, and
  * the sources, javadoc and test JARs. */

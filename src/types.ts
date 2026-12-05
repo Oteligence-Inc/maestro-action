@@ -82,6 +82,13 @@ export interface LockedSpec {
   >;
 }
 
+/** GET .../envs/{env}/services -> data[]: one environment registration (job-manager EnvironmentJarResponse). */
+export interface RegisteredJar {
+  serviceName: string;
+  sha?: string | null;
+  artifactUid?: string | null;
+}
+
 /** GET .../jobs/{id}/download -> data.buildRecord: the record the build's files are verified against. */
 export interface BuildRecord {
   /** recorded (the first build of these inputs), matched, or differs. */

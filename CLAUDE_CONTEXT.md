@@ -50,11 +50,17 @@ included; non-empty strings; each path through `globRefusal`, one linear pass th
    refused before any upload, listing the registered names.
 4. `uploadJar`: the glob's matches, sorted, go through `pickJar`, which uploads a single match whatever its name and,
    of several, sets aside `original-*.jar|war`, `*-plain.jar|war`, `*-sources.jar`, `*-javadoc.jar` and `*-tests.jar`,
-   refusing unless exactly one remains; `POST /api/file/artifact/upload/batch` with this JAR plus the other registered
-   services, each named by the `artifactUid` its lock entry froze (resolved in any of the org's projects for an
-   organization key, in the key's own project for a scoped one, where another project's is a 403 `key_scope`; a 404
-   when gone) or, for an entry with none, by SHA in this project (skipped on a miss); a signed `PUT` of the bytes when the
-   server asks for them; `PUT /api/file/artifact/status`.
+   refusing unless exactly one remains; `GET .../envs/{env}/services` (the gateway admits it for an API key in `CliRoutePolicy`, held to the key's scope), the environment's registrations now (any
+   failure or a body with no list stops the run before the upload, and an info line names each service left out:
+   registered after the lock, or held by the lock and no longer registered); `POST /api/file/artifact/upload/batch` with this
+   JAR plus every other registration of a service the lock holds (one registered after the lock is neither built nor
+   billed by it, so it is left out), each named by the `artifactUid` it registers now, not the one the lock recorded,
+   so the analysis's cross-service graph and the staleness signatures it writes are those of the deployed JARs
+   (resolved in any of the org's projects for an organization key, in the key's own project for a scoped one, where
+   another project's is a 403 `key_scope`; a 404 when gone) or, for a registration with none, by SHA in this project
+   (skipped on a miss); a leftover registration of this service under another name, holding its current artifact or
+   the one the lock froze, is skipped;
+   a signed `PUT` of the bytes when the server asks for them; `PUT /api/file/artifact/status`.
 5. `submitAnalysis` and `submitBuild`: `POST /api/job-manager/jobs` for `MULTI_JAR_ANALYSIS`, then
    `MULTI_JAR_EXPLORER_BUILD` with the profile `buildProfileFromLocked` derives from the lock (an auto SKIP entry and a `user_removed`
    entry are left out, a user-ticked SKIP entry is built, and a method selected in several flows is configured
@@ -89,7 +95,7 @@ included; non-empty strings; each path through `globRefusal`, one linear pass th
    `newlyRecommended`, and each group's `criticalFlows.byFlow`: the declared critical flows its methods are on, by
    business name, labelled as the note labels them), a `compared: false` or `partial` list said as such; `empty` prints the no-change line and a
    null `previous` the nothing-to-compare line. A missing or malformed note prints nothing. Never fails the step.
-   With `drift-issue`, `syncDriftIssue` (`src/steps/driftIssue.ts`) runs after `registerJarForEnv` and keeps one issue per service and environment in the workflow's repository current with that drift, through the GitHub REST API at `GITHUB_API_URL` with `github-token` (an injectable `GitHubSend` transport; the default is `@actions/http-client`, which honours the runner's proxy). It reads only the run's own services (`analysisNames`), since a build reads its peers at lock-frozen JARs. It finds the open issues (never pull requests) whose body carries the project, environment and service marker on a line of its own, reading up to ten pages; opens one when the service drifts unless the newest closed one was closed as not planned with the same digest; rewrites the oldest open one's body on each later build and comments only when the digest (the lock version and every method named, or only the counts where names are left out) changed; closes newer duplicates; and comments and closes every open one when a build shows no drift. A build job-manager did not compare, and a `pull_request*` event, leave it alone. Names go in only where `GET /repos/{repo}` says the repository is private, or `drift-issue-public` is set; each is inline code with backticks and newlines dropped and pipes escaped. Every failure is one `core.warning` with GitHub's status, never its body, and never fails the step. A drift job-manager marks `recommendedHidden` (the scoring engine's recommendations are not shown) gets a body with no recommended column and no engine or goals sentence; its digest is unchanged (the recommended group is empty), and its closing comment says none are named. `reportDrift`'s no-drift line and `reportReleaseNote` likewise name no recommendation for it, and a `newlyRecommended` group not compared for `reason: previous_hidden` says the previous build's were not shown.
+   With `drift-issue`, `syncDriftIssue` (`src/steps/driftIssue.ts`) runs after `registerJarForEnv` and keeps one issue per service and environment in the workflow's repository current with that drift, through the GitHub REST API at `GITHUB_API_URL` with `github-token` (an injectable `GitHubSend` transport; the default is `@actions/http-client`, which honours the runner's proxy). It reads only the run's own services (`analysisNames`): each peer's drift is its own run's to report. It finds the open issues (never pull requests) whose body carries the project, environment and service marker on a line of its own, reading up to ten pages; opens one when the service drifts unless the newest closed one was closed as not planned with the same digest; rewrites the oldest open one's body on each later build and comments only when the digest (the lock version and every method named, or only the counts where names are left out) changed; closes newer duplicates; and comments and closes every open one when a build shows no drift. A build job-manager did not compare, and a `pull_request*` event, leave it alone. Names go in only where `GET /repos/{repo}` says the repository is private, or `drift-issue-public` is set; each is inline code with backticks and newlines dropped and pipes escaped. Every failure is one `core.warning` with GitHub's status, never its body, and never fails the step. A drift job-manager marks `recommendedHidden` (the scoring engine's recommendations are not shown) gets a body with no recommended column and no engine or goals sentence; its digest is unchanged (the recommended group is empty), and its closing comment says none are named. `reportDrift`'s no-drift line and `reportReleaseNote` likewise name no recommendation for it, and a `newlyRecommended` group not compared for `reason: previous_hidden` says the previous build's were not shown.
 7. `downloadArtifacts`: `/jobs/{id}/download`; empties the job's folder, extracts the bundle and writes this service's
    `javaagent.config`, chosen by the analysis key, then the `service` input, then a unique letters-only match. It returns
    the response's `buildRecord` (`undefined` when the field is absent, a server older than build records; `null` when
@@ -126,7 +132,13 @@ included; non-empty strings; each path through `globRefusal`, one linear pass th
    A refusal is a `BuildVerificationError` (a `UserError`), the downloaded files (the bundle and both configs) are
    deleted, and nothing registers.
 8. `warnStalePeers`: `.../envs/{env}/staleness`, warning (or failing, with `fail-on-warnings`) for peers this run's
-   analysis made stale. It runs before the registration, so a run it fails registers nothing.
+   analysis made stale: a peer stale with `triggeredBy.jobId` (the analysis that last changed a signature) equal to
+   this run's analysis, and only when that analysis also changed the run's own service (own stale by it, or own absent
+   or `unknown`, a first deploy). A fresh own service, or one stale by another analysis or by none named, blames no
+   peer, so another service's change is never blamed on this run, and a re-run of a run that stopped earlier, whose
+   analysis changes nothing further, passes and registers. It runs
+   before the registration, so a run it fails registers nothing; the build's own signature is stamped by job-manager
+   when the registration names the build (`jobId`), never by the build.
    `registerJarForEnv`: `PUT .../envs/{env}/services/{service}/jar` under the `service` input. It warns when the
    analysis key differs from the `serviceKey` the lock's `registeredJars` recorded for that registration; for a lock
    that recorded none, when the analysis names the JAR differently from the registration; and when a lock from
