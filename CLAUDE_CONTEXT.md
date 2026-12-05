@@ -50,7 +50,7 @@ included; non-empty strings; each path through `globRefusal`, one linear pass th
    refused before any upload, listing the registered names.
 4. `uploadJar`: the glob's matches, sorted, go through `pickJar`, which uploads a single match whatever its name and,
    of several, sets aside `original-*.jar|war`, `*-plain.jar|war`, `*-sources.jar`, `*-javadoc.jar` and `*-tests.jar`,
-   refusing unless exactly one remains; `GET .../envs/{env}/services`, the environment's registrations now (any
+   refusing unless exactly one remains; `GET .../envs/{env}/services` (the gateway admits it for an API key in `CliRoutePolicy`, held to the key's scope), the environment's registrations now (any
    failure or a body with no list stops the run before the upload); `POST /api/file/artifact/upload/batch` with this
    JAR plus every other registration of a service the lock holds (one registered after the lock is neither built nor
    billed by it, so it is left out), each named by the `artifactUid` it registers now, not the one the lock recorded,
