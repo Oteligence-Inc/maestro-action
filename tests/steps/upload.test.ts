@@ -40,6 +40,7 @@ const cfg: ResolvedConfig = {
       'shipping-service': { artifactUid: 'art_ship' }, // uid with no SHA: still referenced
       'legacy-service': {}, // neither: nothing to reference
       'payment-old-name': { sha: 'oldpaymentsha', artifactUid: 'art_pay_old' }, // this service under a leftover name
+      'unreadable-service': { sha: 'unreadsha' }, // registered now with neither SHA nor uid: nothing to reference
     },
   },
 };
@@ -106,6 +107,25 @@ it('uploads the changed JAR, names each peer by its registered artifactUid (else
   ]);
   // status confirm uses the changed jar's artifact + checksum
   expect(statusBody).toMatchObject({ artifactId: 'art_0', operation: 'UPLOAD', status: 'UPLOADED', checksum: JAR_SHA });
+});
+
+it('still skips the leftover name once this service has registered a newer JAR', async () => {
+  const moved = REGISTERED.map((r) =>
+    r.serviceName === 'payment-service' ? { ...r, sha: 'newpaymentsha', artifactUid: 'art_pay_new' } : r,
+  );
+  registrations(moved);
+  let batchBody: any;
+  nock(BASE)
+    .post('/api/file/artifact/upload/batch', (b) => {
+      batchBody = b;
+      return true;
+    })
+    .reply(200, { artifactGroupUid: 'grp_3', uploads: [{ artifactUid: 'art_existing', preSignedUrl: null }] });
+
+  await uploadJar(client(), inputs, cfg);
+
+  const referenced = batchBody.files.filter((f: any) => f.referenceExistingOnly).map((f: any) => f.fileName);
+  expect(referenced).toEqual(['inventory-service.jar', 'order-service.jar', 'shipping-service.jar']);
 });
 
 it('skips the byte upload on a SHA cache hit (mustUpload=false)', async () => {

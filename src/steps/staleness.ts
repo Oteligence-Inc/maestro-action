@@ -7,8 +7,8 @@ import { envPath } from './resolveConfig';
 /**
  * After the build, report which PEER services this run made stale. The analysis stamps each registration's current
  * signature and keeps the job id of the analysis that last changed it, so a peer is "made stale by this run" when its
- * staleness `triggeredBy.jobId` equals our analysis job id. This is the only staleness signal that reaches
- * CI/CD-only users.
+ * staleness `triggeredBy.jobId` equals the one this run's own service is stale by. This is the only staleness signal
+ * that reaches CI/CD-only users.
  *
  * Best-effort: a staleness read failure (e.g. the feature flag is off) is logged at debug
  * and never fails the build — unless `fail-on-warnings` is set and real peers were staled.
@@ -35,18 +35,23 @@ export async function warnStalePeers(
     return;
   }
 
-  // The peers read at their registered JARs, so an analysis also sees a peer's own change that no earlier analysis
-  // saw. A run whose own service's calls did not change (its signature fresh, or changed by another analysis) made
-  // no peer stale.
+  // The service this run builds stays stale until its JAR registers, and each signature keeps the job id of the
+  // analysis that last changed it. So the peers made stale with this service share its job id, also on a re-run of a
+  // run that stopped before registering, whose analysis changes nothing further. A fresh service means the calls
+  // around it did not change, so no peer was made stale with it.
   const own = services.find((s) => s.service === inputs.service);
-  const ownUnchanged =
-    own !== undefined &&
-    (own.status === 'fresh' || (own.status === 'stale' && own.triggeredBy?.jobId !== analysisJobId));
-  const stalePeers = ownUnchanged
-    ? []
-    : services
-        .filter((s) => s.status === 'stale' && s.service !== inputs.service && s.triggeredBy?.jobId === analysisJobId)
-        .map((s) => s.service);
+  const changedBy =
+    own === undefined || own.status === 'unknown'
+      ? analysisJobId
+      : own.status === 'stale'
+        ? (own.triggeredBy?.jobId ?? analysisJobId)
+        : undefined;
+  const stalePeers =
+    changedBy === undefined
+      ? []
+      : services
+          .filter((s) => s.status === 'stale' && s.service !== inputs.service && s.triggeredBy?.jobId === changedBy)
+          .map((s) => s.service);
 
   if (stalePeers.length === 0) {
     core.info('No peer services were made stale by this run.');

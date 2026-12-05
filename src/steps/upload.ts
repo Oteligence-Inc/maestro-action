@@ -43,13 +43,18 @@ export async function uploadJar(api: MaestroApi, inputs: Inputs, cfg: ResolvedCo
     artifactUid?: string;
   }> = [{ fileName, fileSizeInBytes: sizeBytes, sha256: sha, referenceExistingOnly: false }];
   const locked = cfg.locked.registeredJars ?? {};
-  const own = registered.find((r) => r.serviceName === inputs.service);
+  // This service's JARs: the one it registers now and the one the lock froze, which a leftover registration of it
+  // under another name still holds once the service has registered a newer one.
+  const ownArtifacts = new Set(
+    [registered.find((r) => r.serviceName === inputs.service)?.artifactUid, locked[inputs.service]?.artifactUid].filter(
+      (uid): uid is string => !!uid,
+    ),
+  );
   for (const info of registered) {
     const peerService = info.serviceName;
     if (!peerService || peerService === inputs.service || (!info.sha && !info.artifactUid)) continue;
     if (!Object.prototype.hasOwnProperty.call(locked, peerService)) continue;
-    // A leftover registration of this service under another name is its previous JAR, not a peer.
-    if (own?.artifactUid && info.artifactUid === own.artifactUid) continue;
+    if (info.artifactUid && ownArtifacts.has(info.artifactUid)) continue;
     files.push({
       fileName: `${peerService}.jar`,
       fileSizeInBytes: 1,

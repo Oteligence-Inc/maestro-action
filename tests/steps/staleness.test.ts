@@ -44,13 +44,37 @@ it('blames no peer when the run\'s own calls did not change: its own signature i
   expect(core.info).toHaveBeenCalledWith('No peer services were made stale by this run.');
 });
 
-it('blames no peer when the run\'s own signature was changed by another analysis', async () => {
+it('blames no peer made stale by an analysis other than the one its own service is stale by', async () => {
   reply([
     { service: 'order-service', status: 'stale', triggeredBy: { jobId: 'job_a' } },
     { service: 'payment-service', status: 'stale', triggeredBy: { jobId: 'job_older' } },
   ]);
   await warnStalePeers(client(), inputs, cfg, 'job_a', true);
   expect(core.warning).not.toHaveBeenCalled();
+});
+
+it('blames the peer again on a re-run of a run that stopped before registering', async () => {
+  // The first run's analysis changed both signatures; the re-run's analysis recomputed the same ones, so both rows
+  // keep the first run's job id.
+  reply([
+    { service: 'order-service', status: 'stale', triggeredBy: { jobId: 'job_first' } },
+    { service: 'payment-service', status: 'stale', triggeredBy: { jobId: 'job_first' } },
+    { service: 'audit-service', status: 'stale', triggeredBy: { jobId: 'job_older' } },
+  ]);
+  await expect(warnStalePeers(client(), inputs, cfg, 'job_rerun', true)).rejects.toThrow(
+    /made these peer services stale: order-service\./,
+  );
+});
+
+it('blames by the run\'s own analysis when its own stale service names no job', async () => {
+  reply([
+    { service: 'order-service', status: 'stale', triggeredBy: { jobId: 'job_a' } },
+    { service: 'audit-service', status: 'stale', triggeredBy: { jobId: 'job_older' } },
+    { service: 'payment-service', status: 'stale' },
+  ]);
+  await warnStalePeers(client(), inputs, cfg, 'job_a', false);
+  expect(core.warning).toHaveBeenCalledTimes(1);
+  expect((core.warning as jest.Mock).mock.calls[0][0]).toContain('stale: order-service.');
 });
 
 it('blames the peer when the run\'s own service has no recorded signature to compare', async () => {

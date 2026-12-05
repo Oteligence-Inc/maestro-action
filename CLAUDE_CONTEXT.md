@@ -57,7 +57,8 @@ included; non-empty strings; each path through `globRefusal`, one linear pass th
    so the analysis's cross-service graph and the staleness signatures it writes are those of the deployed JARs
    (resolved in any of the org's projects for an organization key, in the key's own project for a scoped one, where
    another project's is a 403 `key_scope`; a 404 when gone) or, for a registration with none, by SHA in this project
-   (skipped on a miss); a leftover registration of this service under another name, holding its artifact, is skipped;
+   (skipped on a miss); a leftover registration of this service under another name, holding its current artifact or
+   the one the lock froze, is skipped;
    a signed `PUT` of the bytes when the server asks for them; `PUT /api/file/artifact/status`.
 5. `submitAnalysis` and `submitBuild`: `POST /api/job-manager/jobs` for `MULTI_JAR_ANALYSIS`, then
    `MULTI_JAR_EXPLORER_BUILD` with the profile `buildProfileFromLocked` derives from the lock (an auto SKIP entry and a `user_removed`
@@ -129,10 +130,11 @@ included; non-empty strings; each path through `globRefusal`, one linear pass th
    `ACTION_README_URL`. A private-cloud installation's key comes from its own VM.
    A refusal is a `BuildVerificationError` (a `UserError`), the downloaded files (the bundle and both configs) are
    deleted, and nothing registers.
-8. `warnStalePeers`: `.../envs/{env}/staleness`, warning (or failing, with `fail-on-warnings`) for peers this run's
-   analysis made stale (`triggeredBy.jobId`, which names the analysis that last changed a peer's signature), and only
-   when the run's own service's signature changed in the same analysis (its own row stale by this analysis, or with no
-   signature to compare): otherwise the peer's change is its own, seen first by this run. It runs
+8. `warnStalePeers`: `.../envs/{env}/staleness`, warning (or failing, with `fail-on-warnings`) for peers stale by the
+   same analysis as the run's own service (`triggeredBy.jobId`, which names the analysis that last changed a
+   signature). The own service stays stale until it registers, so a re-run of a run that stopped earlier, whose
+   analysis changes nothing further, blames the same peers. A fresh own service blames none; an own service with no
+   signature to compare, or stale with no job named, blames by this run's analysis. It runs
    before the registration, so a run it fails registers nothing; the build's own signature is stamped by job-manager
    when the registration names the build (`jobId`), never by the build.
    `registerJarForEnv`: `PUT .../envs/{env}/services/{service}/jar` under the `service` input. It warns when the

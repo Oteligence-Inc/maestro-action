@@ -34311,8 +34311,8 @@ const resolveConfig_1 = __nccwpck_require__(749);
 /**
  * After the build, report which PEER services this run made stale. The analysis stamps each registration's current
  * signature and keeps the job id of the analysis that last changed it, so a peer is "made stale by this run" when its
- * staleness `triggeredBy.jobId` equals our analysis job id. This is the only staleness signal that reaches
- * CI/CD-only users.
+ * staleness `triggeredBy.jobId` equals the one this run's own service is stale by. This is the only staleness signal
+ * that reaches CI/CD-only users.
  *
  * Best-effort: a staleness read failure (e.g. the feature flag is off) is logged at debug
  * and never fails the build — unless `fail-on-warnings` is set and real peers were staled.
@@ -34331,16 +34331,20 @@ async function warnStalePeers(api, inputs, cfg, analysisJobId, failOnWarnings) {
         core.debug(`Staleness check failed (non-fatal): ${e.message}`);
         return;
     }
-    // The peers read at their registered JARs, so an analysis also sees a peer's own change that no earlier analysis
-    // saw. A run whose own service's calls did not change (its signature fresh, or changed by another analysis) made
-    // no peer stale.
+    // The service this run builds stays stale until its JAR registers, and each signature keeps the job id of the
+    // analysis that last changed it. So the peers made stale with this service share its job id, also on a re-run of a
+    // run that stopped before registering, whose analysis changes nothing further. A fresh service means the calls
+    // around it did not change, so no peer was made stale with it.
     const own = services.find((s) => s.service === inputs.service);
-    const ownUnchanged = own !== undefined &&
-        (own.status === 'fresh' || (own.status === 'stale' && own.triggeredBy?.jobId !== analysisJobId));
-    const stalePeers = ownUnchanged
+    const changedBy = own === undefined || own.status === 'unknown'
+        ? analysisJobId
+        : own.status === 'stale'
+            ? (own.triggeredBy?.jobId ?? analysisJobId)
+            : undefined;
+    const stalePeers = changedBy === undefined
         ? []
         : services
-            .filter((s) => s.status === 'stale' && s.service !== inputs.service && s.triggeredBy?.jobId === analysisJobId)
+            .filter((s) => s.status === 'stale' && s.service !== inputs.service && s.triggeredBy?.jobId === changedBy)
             .map((s) => s.service);
     if (stalePeers.length === 0) {
         core.info('No peer services were made stale by this run.');
@@ -34600,15 +34604,16 @@ async function uploadJar(api, inputs, cfg) {
     // the changed jar (uploaded) + each peer at its registered JAR (referenced)
     const files = [{ fileName, fileSizeInBytes: sizeBytes, sha256: sha, referenceExistingOnly: false }];
     const locked = cfg.locked.registeredJars ?? {};
-    const own = registered.find((r) => r.serviceName === inputs.service);
+    // This service's JARs: the one it registers now and the one the lock froze, which a leftover registration of it
+    // under another name still holds once the service has registered a newer one.
+    const ownArtifacts = new Set([registered.find((r) => r.serviceName === inputs.service)?.artifactUid, locked[inputs.service]?.artifactUid].filter((uid) => !!uid));
     for (const info of registered) {
         const peerService = info.serviceName;
         if (!peerService || peerService === inputs.service || (!info.sha && !info.artifactUid))
             continue;
         if (!Object.prototype.hasOwnProperty.call(locked, peerService))
             continue;
-        // A leftover registration of this service under another name is its previous JAR, not a peer.
-        if (own?.artifactUid && info.artifactUid === own.artifactUid)
+        if (info.artifactUid && ownArtifacts.has(info.artifactUid))
             continue;
         files.push({
             fileName: `${peerService}.jar`,
