@@ -50,10 +50,14 @@ export async function uploadJar(api: MaestroApi, inputs: Inputs, cfg: ResolvedCo
       (uid): uid is string => !!uid,
     ),
   );
+  const notLocked: string[] = [];
   for (const info of registered) {
     const peerService = info.serviceName;
     if (!peerService || peerService === inputs.service || (!info.sha && !info.artifactUid)) continue;
-    if (!Object.prototype.hasOwnProperty.call(locked, peerService)) continue;
+    if (!Object.prototype.hasOwnProperty.call(locked, peerService)) {
+      notLocked.push(peerService);
+      continue;
+    }
     if (info.artifactUid && ownArtifacts.has(info.artifactUid)) continue;
     files.push({
       fileName: `${peerService}.jar`,
@@ -62,6 +66,15 @@ export async function uploadJar(api: MaestroApi, inputs: Inputs, cfg: ResolvedCo
       referenceExistingOnly: true,
       ...(info.artifactUid ? { artifactUid: info.artifactUid } : {}),
     });
+  }
+
+  const registeredNames = new Set(registered.map((r) => r.serviceName));
+  const notRegistered = Object.keys(locked).filter((name) => name !== inputs.service && !registeredNames.has(name));
+  if (notLocked.length > 0) {
+    core.info(`Not in this analysis, registered after the lock: ${notLocked.sort().join(', ')}.`);
+  }
+  if (notRegistered.length > 0) {
+    core.info(`Not in this analysis, held by the lock but no longer registered: ${notRegistered.sort().join(', ')}.`);
   }
 
   const batchRes = await api.post<BatchUploadResponse>('/api/file/artifact/upload/batch', {

@@ -161,6 +161,14 @@ it('skips a leftover name holding the JAR this service registers now when the lo
   ]);
 });
 
+it('names the services this analysis leaves out: registered after the lock, or locked and no longer registered', async () => {
+  await referencedWith(REGISTERED);
+  expect(core.info).toHaveBeenCalledWith('Not in this analysis, registered after the lock: audit-service.');
+  expect(core.info).toHaveBeenCalledWith(
+    'Not in this analysis, held by the lock but no longer registered: legacy-service, retired-service.',
+  );
+});
+
 it('skips the byte upload on a SHA cache hit (mustUpload=false)', async () => {
   registrations();
   nock(BASE)

@@ -260,7 +260,7 @@ which organization or lock the build was for; the second prints both, with the e
 compare with your own. No SLSA level is claimed.
 
 Before step 9 registers the JAR, the Action calls `GET .../staleness` and emits a **`::warning`** naming any
-**peer** services stale by the same analysis as this run's own service (so they can be re-built). This is the only
+**peer** services this run's analysis made stale along with this run's own service (so they can be re-built). This is the only
 staleness signal that reaches CI/CD-only users.
 
 Each run is also kept as a CI run on the project's CI/CD tab: the Action records it in progress once the project
@@ -310,18 +310,20 @@ extensions can become **stale**. The Action surfaces that as a workflow warning:
 
 ```
 This run changed the cross-service graph and made these peer services stale:
-order-service. Re-run each one's CI to refresh its instrumentation.
+order-service. Once this service's JAR is registered, re-run each one's CI to refresh its instrumentation.
 ```
 
 The analysis reads each service the lock holds at the JAR the environment registers for it now (its deployed build),
 not the one the lock recorded, so a peer is stale when its deployed extension was built before a change to the calls
-between the two. The warning names a peer only when it was made stale by the same analysis as this run's own service,
-so a peer is not blamed when the calls around this service did not change. A service's own extension counts as current
-only once its run registers the build, so a run that stops earlier leaves its mark as it was, and a re-run warns about
-the same peers again; a peer's mark clears when its own run registers.
+between the two. The warning names a peer only when this run's analysis changed both the peer's signature and this
+service's own, so a peer stale from another service's change is never blamed on this run. A service's own extension
+counts as current only once its run registers the build, and a peer's mark clears when its own run registers after
+this one.
 
 Set `fail-on-warnings: true` to make that a hard failure instead. The check runs before the JAR is registered, so a
-run it stops leaves the environment's registered JAR as it was.
+run it stops leaves the environment's registered JAR as it was. Running the workflow again registers it: the second
+run's analysis recomputes the same signatures, which keep the first run's job, so it blames no peer. Another
+service's analysis in between can change them again, and the run then names the peers once more.
 
 ## Drift from the lock
 

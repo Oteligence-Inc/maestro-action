@@ -51,7 +51,8 @@ included; non-empty strings; each path through `globRefusal`, one linear pass th
 4. `uploadJar`: the glob's matches, sorted, go through `pickJar`, which uploads a single match whatever its name and,
    of several, sets aside `original-*.jar|war`, `*-plain.jar|war`, `*-sources.jar`, `*-javadoc.jar` and `*-tests.jar`,
    refusing unless exactly one remains; `GET .../envs/{env}/services` (the gateway admits it for an API key in `CliRoutePolicy`, held to the key's scope), the environment's registrations now (any
-   failure or a body with no list stops the run before the upload); `POST /api/file/artifact/upload/batch` with this
+   failure or a body with no list stops the run before the upload, and an info line names each service left out:
+   registered after the lock, or held by the lock and no longer registered); `POST /api/file/artifact/upload/batch` with this
    JAR plus every other registration of a service the lock holds (one registered after the lock is neither built nor
    billed by it, so it is left out), each named by the `artifactUid` it registers now, not the one the lock recorded,
    so the analysis's cross-service graph and the staleness signatures it writes are those of the deployed JARs
@@ -130,11 +131,12 @@ included; non-empty strings; each path through `globRefusal`, one linear pass th
    `ACTION_README_URL`. A private-cloud installation's key comes from its own VM.
    A refusal is a `BuildVerificationError` (a `UserError`), the downloaded files (the bundle and both configs) are
    deleted, and nothing registers.
-8. `warnStalePeers`: `.../envs/{env}/staleness`, warning (or failing, with `fail-on-warnings`) for peers stale by the
-   same analysis as the run's own service (`triggeredBy.jobId`, which names the analysis that last changed a
-   signature). The own service stays stale until it registers, so a re-run of a run that stopped earlier, whose
-   analysis changes nothing further, blames the same peers. A fresh own service blames none; an own service with no
-   signature to compare, or stale with no job named, blames by this run's analysis. It runs
+8. `warnStalePeers`: `.../envs/{env}/staleness`, warning (or failing, with `fail-on-warnings`) for peers this run's
+   analysis made stale: a peer stale with `triggeredBy.jobId` (the analysis that last changed a signature) equal to
+   this run's analysis, and only when that analysis also changed the run's own service (own stale by it, or own absent
+   or `unknown`, a first deploy). A fresh own service, or one stale by another analysis or by none named, blames no
+   peer, so another service's change is never blamed on this run, and a re-run of a run that stopped earlier, whose
+   analysis changes nothing further, passes and registers. It runs
    before the registration, so a run it fails registers nothing; the build's own signature is stamped by job-manager
    when the registration names the build (`jobId`), never by the build.
    `registerJarForEnv`: `PUT .../envs/{env}/services/{service}/jar` under the `service` input. It warns when the
