@@ -121,6 +121,21 @@ it('throws when fail-on-warnings is set and a peer was staled', async () => {
   await expect(warnStalePeers(client(), inputs, cfg, 'job_a', true)).rejects.toBeInstanceOf(UserError);
 });
 
+it('with fail-on-warnings, says the JAR was not registered and that running the workflow again registers it', async () => {
+  reply([{ service: 'order-service', status: 'stale', triggeredBy: { jobId: 'job_a' } }]);
+  const err = await warnStalePeers(client(), inputs, cfg, 'job_a', true).catch((e: Error) => e);
+  expect(err).toBeInstanceOf(UserError);
+  expect((err as Error).message).toMatch(/order-service/);
+  expect((err as Error).message).toMatch(/JAR was not registered: run this workflow again to register it, then re-run/);
+  expect((err as Error).message).not.toMatch(/Once this service's JAR is registered/);
+});
+
+it('without fail-on-warnings, the warning says to re-run each peer once this JAR is registered', async () => {
+  reply([{ service: 'order-service', status: 'stale', triggeredBy: { jobId: 'job_a' } }]);
+  await warnStalePeers(client(), inputs, cfg, 'job_a', false);
+  expect(core.warning).toHaveBeenCalledWith(expect.stringMatching(/Once this service's JAR is registered, re-run each one's CI/));
+});
+
 it('is best-effort: a 404 (flag off / env missing) does not throw or warn', async () => {
   nock(BASE).get(stalenessPath).reply(404, { message: 'not found' });
   await expect(warnStalePeers(client(), inputs, cfg, 'job_a', false)).resolves.toBeUndefined();
