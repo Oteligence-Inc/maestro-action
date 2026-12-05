@@ -43,9 +43,26 @@ const cfg: ResolvedConfig = {
     },
   },
 };
-const inputs = { service: 'payment-service', jarsGlob } as Inputs;
+const inputs = { service: 'payment-service', environment: 'prod', jarsGlob } as Inputs;
 
-it('uploads the changed JAR, names each peer by its locked artifactUid (else its SHA), and confirms UPLOADED', async () => {
+// The environment's registrations now, which differ from the lock's snapshot above: order-service ships a newer JAR,
+// audit-service was registered after the lock, and the lock's legacy-service is no longer registered.
+const REGISTERED = [
+  { serviceName: 'audit-service', sha: 'auditsha', artifactUid: 'art_audit' },
+  { serviceName: 'inventory-service', sha: 'invsha', artifactUid: null },
+  { serviceName: 'order-service', sha: 'ordersha-v2', artifactUid: 'art_order_v2' },
+  { serviceName: 'payment-old-name', sha: 'oldpaymentsha', artifactUid: 'art_pay_old' },
+  { serviceName: 'payment-service', sha: 'oldpaymentsha', artifactUid: 'art_pay_old' },
+  { serviceName: 'shipping-service', sha: null, artifactUid: 'art_ship' },
+  { serviceName: 'unreadable-service', sha: null, artifactUid: null },
+];
+
+function registrations(rows: unknown = REGISTERED, status = 200): nock.Scope {
+  return nock(BASE).get('/api/job-manager/projects/proj_1/envs/prod/services').reply(status, { data: rows });
+}
+
+it('uploads the changed JAR, names each peer by its registered artifactUid (else its SHA), and confirms UPLOADED', async () => {
+  const read = registrations();
   let batchBody: any;
   nock(BASE)
     .post('/api/file/artifact/upload/batch', (b) => {
@@ -74,13 +91,16 @@ it('uploads the changed JAR, names each peer by its locked artifactUid (else its
   expect(result.sha).toBe(JAR_SHA);
   expect(result.mustUpload).toBe(true);
   expect(s3.isDone()).toBe(true);
-  // batch request shape: our jar uploads; each peer is referenced, by uid where the lock froze one
+  expect(read.isDone()).toBe(true);
+  // batch request shape: our jar uploads; each peer is referenced at the JAR the environment registers now, by uid
+  // where it has one; not the lock's older JAR, and not a lock entry no longer registered
   expect(batchBody.projectId).toBe('proj_1');
   expect(batchBody.files[0]).toMatchObject({ sha256: JAR_SHA, referenceExistingOnly: false });
   const peers = batchBody.files.filter((f: any) => f.referenceExistingOnly === true);
   expect(peers).toEqual([
-    { fileName: 'order-service.jar', fileSizeInBytes: 1, sha256: 'ordersha', referenceExistingOnly: true, artifactUid: 'art_order' },
+    { fileName: 'audit-service.jar', fileSizeInBytes: 1, sha256: 'auditsha', referenceExistingOnly: true, artifactUid: 'art_audit' },
     { fileName: 'inventory-service.jar', fileSizeInBytes: 1, sha256: 'invsha', referenceExistingOnly: true },
+    { fileName: 'order-service.jar', fileSizeInBytes: 1, sha256: 'ordersha-v2', referenceExistingOnly: true, artifactUid: 'art_order_v2' },
     { fileName: 'shipping-service.jar', fileSizeInBytes: 1, referenceExistingOnly: true, artifactUid: 'art_ship' },
   ]);
   // status confirm uses the changed jar's artifact + checksum
@@ -88,6 +108,7 @@ it('uploads the changed JAR, names each peer by its locked artifactUid (else its
 });
 
 it('skips the byte upload on a SHA cache hit (mustUpload=false)', async () => {
+  registrations();
   nock(BASE)
     .post('/api/file/artifact/upload/batch')
     .reply(200, { artifactGroupUid: 'grp_2', uploads: [{ artifactUid: 'art_existing', preSignedUrl: null }] });
@@ -99,16 +120,28 @@ it('skips the byte upload on a SHA cache hit (mustUpload=false)', async () => {
   expect(result.sha).toBe(JAR_SHA);
 });
 
-it('fails with file-service\'s reason when a peer the lock named is no longer stored', async () => {
+it('fails with file-service\'s reason when a registered peer is no longer stored', async () => {
+  registrations();
   nock(BASE)
     .post('/api/file/artifact/upload/batch', (b) =>
-      b.files.some((f: any) => f.artifactUid === 'art_order' && f.referenceExistingOnly === true),
+      b.files.some((f: any) => f.artifactUid === 'art_order_v2' && f.referenceExistingOnly === true),
     )
-    .reply(404, { message: 'No uploaded artifact art_order to reference for order-service.jar' });
+    .reply(404, { message: 'No uploaded artifact art_order_v2 to reference for order-service.jar' });
 
   await expect(uploadJar(client(), inputs, cfg)).rejects.toThrow(
-    /HTTP 404.*No uploaded artifact art_order to reference for order-service\.jar/,
+    /HTTP 404.*No uploaded artifact art_order_v2 to reference for order-service\.jar/,
   );
+});
+
+it('references no peer and uploads nothing when the registered services cannot be read', async () => {
+  registrations(null, 404);
+  // no batch nocked: an upload attempt would fail with nock's own error, not this one
+  await expect(uploadJar(client(), inputs, cfg)).rejects.toThrow(/registered services/);
+});
+
+it('refuses a registered services answer that holds no list', async () => {
+  registrations({ serviceName: 'order-service' });
+  await expect(uploadJar(client(), inputs, cfg)).rejects.toThrow('The registered services response held no list.');
 });
 
 describe('pickJar: the runnable JAR when the glob matches several', () => {
@@ -161,6 +194,7 @@ it('uploads the shaded JAR when the glob also matches original-*.jar, and says w
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'maestro-shade-'));
   fs.writeFileSync(path.join(d, 'payment-service.jar'), JAR_BYTES);
   fs.writeFileSync(path.join(d, 'original-payment-service.jar'), Buffer.from('thin'));
+  registrations();
   let batchBody: any;
   nock(BASE)
     .post('/api/file/artifact/upload/batch', (b) => {

@@ -2,9 +2,10 @@ import * as core from '@actions/core';
 import * as fs from 'fs';
 import { glob } from 'glob';
 import { MaestroApi, expectOk } from '../api';
-import { BatchUploadResponse, Inputs, ResolvedConfig, UploadResult } from '../types';
+import { BatchUploadResponse, Inputs, RegisteredJar, ResolvedConfig, UploadResult } from '../types';
 import { sha256File } from '../util/sha';
 import { UserError } from '../util/errors';
+import { envPath } from './resolveConfig';
 
 /**
  * [3-5] Resolve the jars glob, then init a batch upload that uploads THIS service's
@@ -12,9 +13,10 @@ import { UserError } from '../util/errors';
  * so the server can build the env-wide cross-service graph from one upload. Then PUT the bytes
  * (if mustUpload) and confirm.
  *
- * A peer is named by the artifactUid the lock froze, which file-service resolves in any of the
- * org's projects and refuses with a 404 when it is gone. A lock entry with no uid is matched by
- * its SHA in this project and skipped on a miss.
+ * A peer is named by the JAR the environment registers for it now (GET .../envs/{env}/services), not the one the lock
+ * froze, so the analysis's cross-service graph, and the signatures that mark a peer stale, are those of the JARs
+ * deployed. Its artifactUid file-service resolves in any of the org's projects and refuses with a 404 when it is gone;
+ * a registration with no uid is matched by its SHA in this project and skipped on a miss.
  * One JAR per invocation: see pickJar for a glob that matches several.
  */
 export async function uploadJar(api: MaestroApi, inputs: Inputs, cfg: ResolvedConfig): Promise<UploadResult> {
@@ -29,7 +31,9 @@ export async function uploadJar(api: MaestroApi, inputs: Inputs, cfg: ResolvedCo
   const sha = await sha256File(jarPath);
   core.info(`JAR ${fileName} sha256=${sha}`);
 
-  // changed jar (upload) + peers from the locked config (reference by SHA)
+  const registered = await registeredJars(api, cfg.projectUid, inputs.environment);
+
+  // the changed jar (uploaded) + each peer at its registered JAR (referenced)
   const files: Array<{
     fileName: string;
     fileSizeInBytes: number;
@@ -37,10 +41,10 @@ export async function uploadJar(api: MaestroApi, inputs: Inputs, cfg: ResolvedCo
     referenceExistingOnly: boolean;
     artifactUid?: string;
   }> = [{ fileName, fileSizeInBytes: sizeBytes, sha256: sha, referenceExistingOnly: false }];
-  const registered = cfg.locked.registeredJars ?? {};
-  const own = registered[inputs.service];
-  for (const [peerService, info] of Object.entries(registered)) {
-    if (peerService === inputs.service || (!info?.sha && !info?.artifactUid)) continue;
+  const own = registered.find((r) => r.serviceName === inputs.service);
+  for (const info of registered) {
+    const peerService = info.serviceName;
+    if (!peerService || peerService === inputs.service || (!info.sha && !info.artifactUid)) continue;
     // A leftover registration of this service under another name is its previous JAR, not a peer.
     if (own?.artifactUid && info.artifactUid === own.artifactUid) continue;
     files.push({
@@ -89,6 +93,15 @@ export async function uploadJar(api: MaestroApi, inputs: Inputs, cfg: ResolvedCo
     sizeBytes,
     mustUpload,
   };
+}
+
+/** The environment's registrations now: each service's registered JAR, which the build's peers are named by. */
+async function registeredJars(api: MaestroApi, projectUid: string, environment: string): Promise<RegisteredJar[]> {
+  const res = await api.get<{ data?: RegisteredJar[] | null }>(`${envPath(projectUid, environment)}/services`);
+  expectOk(res, 'registered services');
+  const rows = res.body?.data;
+  if (!Array.isArray(rows)) throw new UserError('The registered services response held no list.');
+  return rows;
 }
 
 /** File names a build leaves beside the runnable JAR or WAR: Maven shade's original, Gradle Boot's plain archive, and

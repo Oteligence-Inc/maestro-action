@@ -5,10 +5,10 @@ import { UserError } from '../util/errors';
 import { envPath } from './resolveConfig';
 
 /**
- * New in v6 (v1-mandatory, Action-side): after the run, report which PEER services
- * this run made stale. The current CCG signature is re-stamped by the ANALYSIS job, so a
- * peer is "made stale by this run" when its staleness `triggeredBy.jobId` equals our
- * analysis job id. This is the only staleness signal that reaches CI/CD-only users.
+ * After the build, report which PEER services this run made stale. The analysis stamps each registration's current
+ * signature and keeps the job id of the analysis that last changed it, so a peer is "made stale by this run" when its
+ * staleness `triggeredBy.jobId` equals our analysis job id. This is the only staleness signal that reaches
+ * CI/CD-only users.
  *
  * Best-effort: a staleness read failure (e.g. the feature flag is off) is logged at debug
  * and never fails the build — unless `fail-on-warnings` is set and real peers were staled.

@@ -34309,10 +34309,10 @@ const core = __importStar(__nccwpck_require__(7484));
 const errors_1 = __nccwpck_require__(17);
 const resolveConfig_1 = __nccwpck_require__(749);
 /**
- * New in v6 (v1-mandatory, Action-side): after the run, report which PEER services
- * this run made stale. The current CCG signature is re-stamped by the ANALYSIS job, so a
- * peer is "made stale by this run" when its staleness `triggeredBy.jobId` equals our
- * analysis job id. This is the only staleness signal that reaches CI/CD-only users.
+ * After the build, report which PEER services this run made stale. The analysis stamps each registration's current
+ * signature and keeps the job id of the analysis that last changed it, so a peer is "made stale by this run" when its
+ * staleness `triggeredBy.jobId` equals our analysis job id. This is the only staleness signal that reaches
+ * CI/CD-only users.
  *
  * Best-effort: a staleness read failure (e.g. the feature flag is off) is logged at debug
  * and never fails the build — unless `fail-on-warnings` is set and real peers were staled.
@@ -34562,15 +34562,17 @@ const glob_1 = __nccwpck_require__(1363);
 const api_1 = __nccwpck_require__(6879);
 const sha_1 = __nccwpck_require__(634);
 const errors_1 = __nccwpck_require__(17);
+const resolveConfig_1 = __nccwpck_require__(749);
 /**
  * [3-5] Resolve the jars glob, then init a batch upload that uploads THIS service's
  * (changed) JAR bytes and references the env's other registered services (referenceExistingOnly)
  * so the server can build the env-wide cross-service graph from one upload. Then PUT the bytes
  * (if mustUpload) and confirm.
  *
- * A peer is named by the artifactUid the lock froze, which file-service resolves in any of the
- * org's projects and refuses with a 404 when it is gone. A lock entry with no uid is matched by
- * its SHA in this project and skipped on a miss.
+ * A peer is named by the JAR the environment registers for it now (GET .../envs/{env}/services), not the one the lock
+ * froze, so the analysis's cross-service graph, and the signatures that mark a peer stale, are those of the JARs
+ * deployed. Its artifactUid file-service resolves in any of the org's projects and refuses with a 404 when it is gone;
+ * a registration with no uid is matched by its SHA in this project and skipped on a miss.
  * One JAR per invocation: see pickJar for a glob that matches several.
  */
 async function uploadJar(api, inputs, cfg) {
@@ -34585,12 +34587,13 @@ async function uploadJar(api, inputs, cfg) {
     const sizeBytes = fs.statSync(jarPath).size;
     const sha = await (0, sha_1.sha256File)(jarPath);
     core.info(`JAR ${fileName} sha256=${sha}`);
-    // changed jar (upload) + peers from the locked config (reference by SHA)
+    const registered = await registeredJars(api, cfg.projectUid, inputs.environment);
+    // the changed jar (uploaded) + each peer at its registered JAR (referenced)
     const files = [{ fileName, fileSizeInBytes: sizeBytes, sha256: sha, referenceExistingOnly: false }];
-    const registered = cfg.locked.registeredJars ?? {};
-    const own = registered[inputs.service];
-    for (const [peerService, info] of Object.entries(registered)) {
-        if (peerService === inputs.service || (!info?.sha && !info?.artifactUid))
+    const own = registered.find((r) => r.serviceName === inputs.service);
+    for (const info of registered) {
+        const peerService = info.serviceName;
+        if (!peerService || peerService === inputs.service || (!info.sha && !info.artifactUid))
             continue;
         // A leftover registration of this service under another name is its previous JAR, not a peer.
         if (own?.artifactUid && info.artifactUid === own.artifactUid)
@@ -34639,6 +34642,15 @@ async function uploadJar(api, inputs, cfg) {
         sizeBytes,
         mustUpload,
     };
+}
+/** The environment's registrations now: each service's registered JAR, which the build's peers are named by. */
+async function registeredJars(api, projectUid, environment) {
+    const res = await api.get(`${(0, resolveConfig_1.envPath)(projectUid, environment)}/services`);
+    (0, api_1.expectOk)(res, 'registered services');
+    const rows = res.body?.data;
+    if (!Array.isArray(rows))
+        throw new errors_1.UserError('The registered services response held no list.');
+    return rows;
 }
 /** File names a build leaves beside the runnable JAR or WAR: Maven shade's original, Gradle Boot's plain archive, and
  * the sources, javadoc and test JARs. */
