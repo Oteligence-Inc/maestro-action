@@ -36,11 +36,12 @@ const cfg: ResolvedConfig = {
     registeredJars: {
       'payment-service': { sha: 'oldpaymentsha', artifactUid: 'art_pay_old' }, // the service we're uploading
       'order-service': { sha: 'ordersha', artifactUid: 'art_order' }, // peer named by the uid the lock froze
-      'inventory-service': { sha: 'invsha' }, // a lock entry with no uid: referenced by SHA in this project
+      'inventory-service': { sha: 'invsha', artifactUid: 'art_inv_old' }, // registered now by SHA alone: referenced by that SHA
       'shipping-service': { artifactUid: 'art_ship' }, // uid with no SHA: still referenced
       'legacy-service': {}, // neither: nothing to reference
       'payment-old-name': { sha: 'oldpaymentsha', artifactUid: 'art_pay_old' }, // this service under a leftover name
       'unreadable-service': { sha: 'unreadsha' }, // registered now with neither SHA nor uid: nothing to reference
+      'retired-service': { sha: 'retiredsha', artifactUid: 'art_retired' }, // in the lock, no longer registered
     },
   },
 };
@@ -51,7 +52,7 @@ const inputs = { service: 'payment-service', environment: 'prod', jarsGlob } as 
 // is no longer registered.
 const REGISTERED = [
   { serviceName: 'audit-service', sha: 'auditsha', artifactUid: 'art_audit' },
-  { serviceName: 'inventory-service', sha: 'invsha', artifactUid: null },
+  { serviceName: 'inventory-service', sha: 'invsha-v2', artifactUid: null },
   { serviceName: 'order-service', sha: 'ordersha-v2', artifactUid: 'art_order_v2' },
   { serviceName: 'payment-old-name', sha: 'oldpaymentsha', artifactUid: 'art_pay_old' },
   { serviceName: 'payment-service', sha: 'oldpaymentsha', artifactUid: 'art_pay_old' },
@@ -101,7 +102,7 @@ it('uploads the changed JAR, names each peer by its registered artifactUid (else
   expect(batchBody.files[0]).toMatchObject({ sha256: JAR_SHA, referenceExistingOnly: false });
   const peers = batchBody.files.filter((f: any) => f.referenceExistingOnly === true);
   expect(peers).toEqual([
-    { fileName: 'inventory-service.jar', fileSizeInBytes: 1, sha256: 'invsha', referenceExistingOnly: true },
+    { fileName: 'inventory-service.jar', fileSizeInBytes: 1, sha256: 'invsha-v2', referenceExistingOnly: true },
     { fileName: 'order-service.jar', fileSizeInBytes: 1, sha256: 'ordersha-v2', referenceExistingOnly: true, artifactUid: 'art_order_v2' },
     { fileName: 'shipping-service.jar', fileSizeInBytes: 1, referenceExistingOnly: true, artifactUid: 'art_ship' },
   ]);
@@ -126,6 +127,38 @@ it('still skips the leftover name once this service has registered a newer JAR',
 
   const referenced = batchBody.files.filter((f: any) => f.referenceExistingOnly).map((f: any) => f.fileName);
   expect(referenced).toEqual(['inventory-service.jar', 'order-service.jar', 'shipping-service.jar']);
+});
+
+async function referencedWith(rows: unknown, config: ResolvedConfig = cfg): Promise<string[]> {
+  registrations(rows);
+  let batchBody: any;
+  nock(BASE)
+    .post('/api/file/artifact/upload/batch', (b) => {
+      batchBody = b;
+      return true;
+    })
+    .reply(200, { artifactGroupUid: 'grp_4', uploads: [{ artifactUid: 'art_existing', preSignedUrl: null }] });
+  await uploadJar(client(), inputs, config);
+  return batchBody.files.filter((f: any) => f.referenceExistingOnly).map((f: any) => f.fileName);
+}
+
+it('never references this service\'s own registration, even one registered by SHA alone', async () => {
+  const bySha = REGISTERED.map((r) =>
+    r.serviceName === 'payment-service' ? { ...r, sha: 'newpaymentsha', artifactUid: null } : r,
+  );
+  expect(await referencedWith(bySha)).toEqual(['inventory-service.jar', 'order-service.jar', 'shipping-service.jar']);
+});
+
+it('skips a leftover name holding the JAR this service registers now when the lock froze none for it', async () => {
+  const noFrozenUid: ResolvedConfig = {
+    ...cfg,
+    locked: { ...cfg.locked, registeredJars: { ...cfg.locked.registeredJars, 'payment-service': { sha: 'oldpaymentsha' } } },
+  };
+  expect(await referencedWith(REGISTERED, noFrozenUid)).toEqual([
+    'inventory-service.jar',
+    'order-service.jar',
+    'shipping-service.jar',
+  ]);
 });
 
 it('skips the byte upload on a SHA cache hit (mustUpload=false)', async () => {
@@ -157,7 +190,7 @@ it('fails with file-service\'s reason when a registered peer is no longer stored
 it('references no peer and uploads nothing when the registered services cannot be read', async () => {
   registrations(null, 404);
   // no batch nocked: an upload attempt would fail with nock's own error, not this one
-  await expect(uploadJar(client(), inputs, cfg)).rejects.toThrow(/registered services/);
+  await expect(uploadJar(client(), inputs, cfg)).rejects.toThrow(/HTTP 404 on registered services/);
 });
 
 it('refuses a registered services answer that holds no list', async () => {

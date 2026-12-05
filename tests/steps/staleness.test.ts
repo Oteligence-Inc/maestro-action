@@ -44,6 +44,17 @@ it('blames no peer when the run\'s own calls did not change: its own signature i
   expect(core.info).toHaveBeenCalledWith('No peer services were made stale by this run.');
 });
 
+it('blames no peer whose staleness names no job when the run\'s own service is fresh', async () => {
+  // job-manager names no job when the row has none or its job row is gone.
+  reply([
+    { service: 'order-service', status: 'stale', triggeredBy: null },
+    { service: 'audit-service', status: 'stale' },
+    { service: 'payment-service', status: 'fresh' },
+  ]);
+  await warnStalePeers(client(), inputs, cfg, 'job_a', true);
+  expect(core.warning).not.toHaveBeenCalled();
+});
+
 it('blames no peer made stale by an analysis other than the one its own service is stale by', async () => {
   reply([
     { service: 'order-service', status: 'stale', triggeredBy: { jobId: 'job_a' } },
