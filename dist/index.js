@@ -34347,13 +34347,15 @@ async function warnStalePeers(api, inputs, cfg, analysisJobId, failOnWarnings) {
         core.info('No peer services were made stale by this run.');
         return;
     }
-    const msg = `This run changed the cross-service graph and made these peer services stale: ${stalePeers.join(', ')}. ` +
-        `Once this service's JAR is registered, re-run each one's CI (e.g. \`gh workflow run deploy.yml\`) to refresh its ` +
-        `instrumentation.`;
-    core.warning(msg);
+    const staled = `This run changed the cross-service graph and made these peer services stale: ${stalePeers.join(', ')}. `;
+    const rerun = `re-run each one's CI (e.g. \`gh workflow run deploy.yml\`) to refresh its instrumentation.`;
     if (failOnWarnings) {
+        // The check runs before registration, so this run leaves the JAR unregistered; the next run blames no peer.
+        const msg = `${staled}This service's JAR was not registered: run this workflow again to register it, then ${rerun}`;
+        core.warning(msg);
         throw new errors_1.UserError(`fail-on-warnings: ${msg}`);
     }
+    core.warning(`${staled}Once this service's JAR is registered, ${rerun}`);
 }
 
 

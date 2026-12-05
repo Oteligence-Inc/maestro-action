@@ -321,9 +321,10 @@ counts as current only once its run registers the build, and a peer's mark clear
 this one.
 
 Set `fail-on-warnings: true` to make that a hard failure instead. The check runs before the JAR is registered, so a
-run it stops leaves the environment's registered JAR as it was. Running the workflow again registers it: the second
-run's analysis recomputes the same signatures, which keep the first run's job, so it blames no peer. Another
-service's analysis in between can change them again, and the run then names the peers once more.
+run it stops leaves the environment's registered JAR as it was, and its failure says so. Running the workflow again
+registers it: the second run's analysis recomputes the same signatures, which keep the first run's job, so it
+blames no peer. Another service's analysis in between can change them again, and the run then names the peers once
+more.
 
 ## Drift from the lock
 
