@@ -625,6 +625,7 @@ npm run build       # ncc bundles -> dist/index.js and dist/post/index.js (commi
 | Workflow | Trigger | What it does |
 |---|---|---|
 | `.github/workflows/ci.yml` | push / PR | typecheck + test + build, and **fails if committed `dist/` is stale** |
+| `.github/workflows/gitleaks.yml` | PR / push to `main` | secret scan (`Gitleaks CI Scan`, a required check) |
 | `.github/workflows/e2e.yml` | manual / nightly | runs the Action via `uses: ./` against hosted dev (project `maestro-action-e2e`, fixture `fixtures/order-service-1.0.0.jar`) and asserts outputs/artifacts |
 | `.github/workflows/release.yml` | push tag `v*` | re-test + verify `dist/`, create a GitHub Release, move the floating major tag (`v0` for a `v0.x.y` tag) |
 
