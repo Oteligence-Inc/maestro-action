@@ -1,5 +1,7 @@
 name: Gitleaks Secret Scan
 
+# Runs the gitleaks binary rather than gitleaks-action: the action needs the org's GITLEAKS_LICENSE secret,
+# which reaches private repositories only, and this repository is public. The binary needs no licence.
 on:
   pull_request:
     branches: [main]
@@ -9,11 +11,14 @@ on:
 
 permissions:
   contents: read
-  pull-requests: read
+
 jobs:
   gitleaks:
     name: Gitleaks CI Scan
     runs-on: ubuntu-latest
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
 
     steps:
       - name: Checkout repository
@@ -21,8 +26,28 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Install gitleaks
+        run: |
+          curl -fsSL -o /tmp/gitleaks.tar.gz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  /tmp/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+
+      # The commits this event adds, as gitleaks-action scans them; a dispatch scans the whole history.
       - name: Run Gitleaks
-        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          case "$EVENT" in
+            pull_request) range="${PR_BASE}..${PR_HEAD}" ;;
+            push) if [ -z "$PUSH_BEFORE" ] || [ "$PUSH_BEFORE" = 0000000000000000000000000000000000000000 ]; then
+                    range="-1 ${GITHUB_SHA}"
+                  else
+                    range="${PUSH_BEFORE}..${GITHUB_SHA}"
+                  fi ;;
+            *) range="--all" ;;
+          esac
+          /tmp/gitleaks git --redact --verbose --exit-code 1 --log-opts="--no-merges ${range}" .
