@@ -33,7 +33,7 @@ jobs:
           echo "${GITLEAKS_SHA256}  /tmp/gitleaks.tar.gz" | sha256sum -c -
           tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
 
-      # The commits this event adds, as gitleaks-action scans them; a dispatch scans the whole history.
+      # The commits this event adds (base..head for a pull request, before..sha for a push); a dispatch scans every ref.
       - name: Run Gitleaks
         env:
           EVENT: ${{ github.event_name }}
