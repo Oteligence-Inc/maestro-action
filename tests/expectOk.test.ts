@@ -17,6 +17,7 @@ describe('expectOk — 402 subscription_inactive across wire shapes', () => {
       const m = (e as Error).message;
       expect(m).toContain('SUSPENDED');
       expect(m).toContain('https://app/billing');
+      expect(m).toContain("trial has ended or its plan is inactive");
     }
   });
 

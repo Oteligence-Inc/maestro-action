@@ -93,7 +93,8 @@ it('throws SubscriptionInactiveError on 402 subscription_inactive with status + 
   }
   expect(caught).toBeInstanceOf(SubscriptionInactiveError);
   const message = (caught as Error).message;
-  expect(message).toMatch(/subscription is not active/i);
+  expect(message).toContain("Your organization's Maestro trial has ended or its plan is inactive (status: SUSPENDED); manage it at https://app.oteligence.com/billing.");
+  expect(message).not.toMatch(/update your card/i);
   expect(message).toContain('SUSPENDED');
   expect(message).toContain('https://app.oteligence.com/billing');
 });

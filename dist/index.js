@@ -30108,7 +30108,7 @@ async function run() {
         // The generated=false output lets the workflow omit the OTel layer. Only a genuine 402 reaches
         // here; any other error still fails the step.
         if (err instanceof errors_1.SubscriptionInactiveError && inputs.skipGenerateOnInactive) {
-            core.warning('Maestro subscription is not active — skipping extension-JAR generation. The pipeline will ' +
+            core.warning("Your organization's Maestro trial has ended or its plan is inactive: skipping extension-JAR generation. The pipeline will " +
                 'continue and deploy WITHOUT a newly generated extension JAR. ' +
                 (0, errors_1.formatError)(err));
             core.setOutput('generated', 'false');
@@ -35142,7 +35142,7 @@ class UserError extends Error {
 exports.UserError = UserError;
 /**
  * The tenant's Maestro subscription is not active (HTTP 402 `subscription_inactive`). Fatal and
- * user-fixable — the trial ended or payment lapsed. Surfaces the tenant status and the billing URL so
+ * user-fixable: the free trial ended or the plan lapsed. Surfaces the tenant status and the billing URL so
  * the run log tells the user exactly how to restore access. A {@link UserError} so it exits non-zero
  * without retry.
  */
@@ -35153,17 +35153,15 @@ class SubscriptionInactiveError extends UserError {
         // dev/self-hosted backend must not be pointed at prod billing). Fall back to a host-agnostic hint.
         const url = typeof body?.billing_url === 'string' && body.billing_url ? body.billing_url : undefined;
         const statusClause = status ? ` (status: ${status})` : '';
-        const urlClause = url
-            ? ` — update your card at ${url}`
-            : ' — restore billing from the Maestro dashboard';
+        const urlClause = url ? `; manage it at ${url}` : '; manage it from the Maestro dashboard';
         // Surface the server's correlation/trace id so a blocked CI run can be matched to the server-side
         // trace in one step (Build Spec §8 diagnosability — guards the 27 Jul "bare status code" incident).
         const traceClause = traceId ? ` [trace: ${traceId}]` : '';
         super(
         // Thrown from expectOk on ANY gated call (token exchange, resolve-config, generate, deploy), so
         // keep the wording operation-agnostic.
-        `Maestro subscription is not active for this tenant${statusClause}. ` +
-            `This Maestro operation is blocked until billing is restored${urlClause}${traceClause}`);
+        `Your organization's Maestro trial has ended or its plan is inactive${statusClause}${urlClause}. ` +
+            `This Maestro operation is blocked until then${traceClause}`);
         this.name = 'SubscriptionInactiveError';
     }
 }
