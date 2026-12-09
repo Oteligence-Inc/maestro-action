@@ -118,7 +118,7 @@ it('does not cite a hardcoded prod billing host when the 402 body omits billing_
   const message = (caught as Error).message;
   expect(message).toContain('PAST_DUE');
   expect(message).not.toContain('app.oteligence.com');
-  expect(message).toMatch(/dashboard/i);
+  expect(message).toContain('; manage it from the Maestro dashboard.');
 });
 
 it("logs the key's scope from the exchange, and nothing for an organization key", async () => {
