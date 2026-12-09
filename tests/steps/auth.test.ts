@@ -93,7 +93,8 @@ it('throws SubscriptionInactiveError on 402 subscription_inactive with status + 
   }
   expect(caught).toBeInstanceOf(SubscriptionInactiveError);
   const message = (caught as Error).message;
-  expect(message).toMatch(/subscription is not active/i);
+  expect(message).toContain("Your organization's Maestro trial has ended or its plan is inactive (status: SUSPENDED); manage it at https://app.oteligence.com/billing.");
+  expect(message).not.toMatch(/update your card/i);
   expect(message).toContain('SUSPENDED');
   expect(message).toContain('https://app.oteligence.com/billing');
 });
@@ -117,7 +118,7 @@ it('does not cite a hardcoded prod billing host when the 402 body omits billing_
   const message = (caught as Error).message;
   expect(message).toContain('PAST_DUE');
   expect(message).not.toContain('app.oteligence.com');
-  expect(message).toMatch(/dashboard/i);
+  expect(message).toContain('; manage it from the Maestro dashboard.');
 });
 
 it("logs the key's scope from the exchange, and nothing for an organization key", async () => {

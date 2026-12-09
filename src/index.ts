@@ -158,7 +158,7 @@ export async function run(): Promise<void> {
     // here; any other error still fails the step.
     if (err instanceof SubscriptionInactiveError && inputs.skipGenerateOnInactive) {
       core.warning(
-        'Maestro subscription is not active — skipping extension-JAR generation. The pipeline will ' +
+        "Your organization's Maestro trial has ended or its plan is inactive: skipping extension-JAR generation. The pipeline will " +
           'continue and deploy WITHOUT a newly generated extension JAR. ' +
           formatError(err),
       );
