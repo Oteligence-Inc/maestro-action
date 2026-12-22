@@ -1,6 +1,6 @@
-import { HttpClient } from '@actions/http-client';
 import { Readable } from 'stream';
 import { HttpError, KeyScopeError, ReaderKeyError, SubscriptionInactiveError, UserError } from './util/errors';
+import { httpClient } from './util/http';
 import { withRetry } from './util/retry';
 
 export interface ApiResponse<T = any> {
@@ -15,9 +15,9 @@ export interface ApiResponse<T = any> {
  * normally so callers can branch on 404 / 409. Response bodies are never logged.
  */
 export class MaestroApi {
-  private readonly client = new HttpClient('maestro-action/0.1', [], { allowRetries: false });
+  private readonly client = httpClient('maestro-action/0.1', { allowRetries: false });
   // A followed redirect would send the upload's stream again after it was read; a presigned PUT never moves.
-  private readonly uploadClient = new HttpClient('maestro-action/0.1', [], {
+  private readonly uploadClient = httpClient('maestro-action/0.1', {
     allowRetries: false,
     allowRedirects: false,
   });

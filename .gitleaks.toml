@@ -1,0 +1,10 @@
+[extend]
+useDefault = true
+
+# @actions/core's documentation of setSecret, which the build copies into dist/ with its example token.
+[[allowlists]]
+description = "The example token in @actions/core's own comment"
+condition = "AND"
+regexTarget = "match"
+paths = ['''^dist/(post/)?index\.js$''']
+regexes = ['''^apiToken = "abc123xyz456"$''']

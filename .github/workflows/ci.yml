@@ -45,3 +45,25 @@ jobs:
             exit 1
           fi
           echo "dist/ matches source."
+
+  # The services' images are scanned the same way: a Critical vulnerability with a fixed version fails, and every
+  # fixable one is listed. The database is downloaded, so no package name leaves the runner. Bump or
+  # override the package, or waive one finding by id in .grype.yaml with its reason.
+  packages:
+    name: Known vulnerabilities
+    runs-on: ubuntu-latest
+    env:
+      GRYPE_VERSION: 0.122.1
+      GRYPE_SHA256: f1ba7e2917ee1395618de20a98da0aa7c0fb1788927797651047c50502a37538
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Scan package-lock.json
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o /tmp/grype.tar.gz \
+            "https://github.com/anchore/grype/releases/download/v${GRYPE_VERSION}/grype_${GRYPE_VERSION}_linux_amd64.tar.gz"
+          echo "${GRYPE_SHA256}  /tmp/grype.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/grype.tar.gz -C /tmp grype
+          /tmp/grype db update || /tmp/grype db update
+          /tmp/grype "file:package-lock.json" --only-fixed --fail-on critical
