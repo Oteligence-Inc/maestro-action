@@ -35655,8 +35655,9 @@ const retry_1 = __nccwpck_require__(4266);
 /**
  * Thin HTTP client for the Maestro API. Sends only `Authorization: Bearer <jwt>` —
  * the gateway injects the signed X-Context-Envelope downstream; the Action never
- * builds it. Transient failures (5xx / 429 / 408) retry with backoff; 4xx returns
- * normally so callers can branch on 404 / 409. Response bodies are never logged.
+ * builds it. Transient failures (5xx / 429 / 408) retry with backoff, as does a connection
+ * that failed, for a POST only when it was never made; 4xx returns normally so callers can
+ * branch on 404 / 409. Response bodies are never logged.
  */
 class MaestroApi {
     constructor(baseUrl) {
@@ -35728,7 +35729,7 @@ class MaestroApi {
                 throw new errors_1.HttpError(status, path, safeMessage(text));
             }
             return { statusCode: status, body: parse(text) };
-        });
+        }, { ...retry_1.DEFAULT_RETRY, repeatable: method !== 'POST' });
     }
     url(path) {
         return `${this.baseUrl}${path}`;
@@ -38007,7 +38008,7 @@ function dockerRunner(docker, env) {
 }
 /** The variables the docker client reads; nothing else of the runner's environment reaches it. */
 const DOCKER_KEYS = ['HOME', 'USER', 'TMPDIR', 'XDG_RUNTIME_DIR', 'DOCKER_HOST', 'DOCKER_CONFIG', 'DOCKER_CONTEXT',
-    'DOCKER_CERT_PATH', 'DOCKER_TLS_VERIFY', 'SYSTEMROOT'];
+    'DOCKER_CERT_PATH', 'DOCKER_TLS_VERIFY', 'SYSTEMROOT', 'USERPROFILE', 'PROGRAMDATA', 'TEMP', 'TMP'];
 /**
  * The first regular, executable docker on a PATH that is not inside the workspace, and the environment it runs with:
  * that PATH without its relative directories or those inside the workspace (docker runs credential helpers from PATH),
@@ -38305,8 +38306,12 @@ async function auth(api, inputs) {
     if (res.statusCode === 403 && refusal) {
         throw new errors_1.UserError(`Maestro refused this API key: ${refusal}.`);
     }
+    // A key whose owner's account is gone is refused with its own reason; any other 401 is the key itself.
+    if (res.statusCode === 401 && res.body?.code === 'key_owner_gone' && refusal) {
+        throw new errors_1.UserError(`${refusal} Then update the MAESTRO_API_KEY GitHub Secret.`);
+    }
     if (res.statusCode === 401 || res.statusCode === 403) {
-        throw new errors_1.UserError('Maestro API key is invalid or has been revoked. Create a new key in the project settings and update the MAESTRO_API_KEY GitHub Secret.');
+        throw new errors_1.UserError(`Maestro API key is invalid or has been revoked. ${NEW_KEY}`);
     }
     (0, api_1.expectOk)(res, '/api/auth/cli/token');
     const token = res.body?.token;
@@ -38317,6 +38322,8 @@ async function auth(api, inputs) {
     core.info(`Authenticated with Maestro${scopeClause(res.body)}.`);
     return { token };
 }
+const NEW_KEY = "Create a new key on the CI/CD step of the project's instrumentation, or under Manage Account > API Keys, and " +
+    'update the MAESTRO_API_KEY GitHub Secret.';
 /** What the key may act on, so a later key_scope refusal reads against it. */
 function scopeClause(body) {
     if (body?.scopeKind === 'environment' && body.scopeProjectUid && body.scopeEnvName) {
@@ -38580,18 +38587,29 @@ async function fetchRules(api, projectUid, environment, service, lockedVersionUi
     const casesDigest = typeof body.casesDigest === 'string' ? body.casesDigest : null;
     return { ruleSet: body, casesDigest, baseline };
 }
-/** The repository's tracked files, `/`-separated and relative to its root. */
+/**
+ * The repository's tracked files, `/`-separated and relative to its root; null when git cannot list them, with git's
+ * own reason logged where the folder does look like a checkout.
+ */
 function trackedFiles(root) {
     try {
-        // A repository's own config can name an fsmonitor command, which git would run; this read runs none.
-        const out = (0, child_process_1.execFileSync)('git', ['-c', 'core.fsmonitor=false', '-C', root, 'ls-files', '-z'], {
+        // A container job's checkout belongs to another user, which git refuses to read unless told it is safe. This read
+        // runs nothing the repository names: its config's fsmonitor command is off.
+        const git = ['-c', 'core.fsmonitor=false', '-c', 'safe.directory=*', '-C', root, 'ls-files', '-z'];
+        const out = (0, child_process_1.execFileSync)('git', git, {
             maxBuffer: 64 * 1024 * 1024,
-            stdio: ['ignore', 'pipe', 'ignore'],
+            stdio: ['ignore', 'pipe', 'pipe'],
+            env: process.env,
         });
         // A path in a merge conflict is listed once per stage.
         return [...new Set(out.toString('utf8').split('\0').filter((p) => p !== ''))];
     }
-    catch {
+    catch (e) {
+        if (fs.existsSync(path.join(root, '.git'))) {
+            const { code, stderr } = e;
+            const why = code === 'ENOENT' ? 'git is not installed' : printable(String(stderr ?? '').trim().split('\n')[0]);
+            core.warning(`The repository's tracked files could not be listed: ${why || 'git failed'}.`);
+        }
         return null;
     }
 }
@@ -39690,15 +39708,20 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.MAX_POLL_FAILURES = void 0;
 exports.pollJob = pollJob;
 const core = __importStar(__nccwpck_require__(7484));
 const api_1 = __nccwpck_require__(6879);
 const errors_1 = __nccwpck_require__(17);
+const retry_1 = __nccwpck_require__(4266);
 const TERMINAL = new Set(['COMPLETED', 'FAILED', 'NO_ASSET']);
+/** Status reads that may fail in a row, each after its own retries: the job runs on without them. */
+exports.MAX_POLL_FAILURES = 5;
 const defaultSleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /**
  * [7] Poll GET /jobs/{id}/status until terminal. Logs only on status change.
  * COMPLETED → returns; FAILED/NO_ASSET → JobFailed; exhausted → JobTimeout.
+ * A read that Maestro or the network failed is asked again, up to {@link MAX_POLL_FAILURES} in a row.
  */
 async function pollJob(api, jobId, opts) {
     const sleep = opts.sleep ?? defaultSleep;
@@ -39707,9 +39730,21 @@ async function pollJob(api, jobId, opts) {
     const maxAttempts = Math.max(1, Math.floor((opts.timeoutSeconds * 1000) / intervalMs));
     await sleep(initialWaitMs);
     let lastStatus = '';
+    let failures = 0;
     for (let i = 0; i < maxAttempts; i++) {
-        const res = await api.get(`/api/job-manager/jobs/${encodeURIComponent(jobId)}/status`);
-        (0, api_1.expectOk)(res, `/jobs/${jobId}/status`);
+        let res;
+        try {
+            res = await api.get(`/api/job-manager/jobs/${encodeURIComponent(jobId)}/status`);
+            (0, api_1.expectOk)(res, `/jobs/${jobId}/status`);
+            failures = 0;
+        }
+        catch (e) {
+            if (!((0, retry_1.isTransient)(e) || (0, retry_1.neverSent)(e) || (0, retry_1.connectionLost)(e)) || ++failures > exports.MAX_POLL_FAILURES)
+                throw e;
+            core.info(`Job ${jobId}: its status could not be read (${e.message}); asking again.`);
+            await sleep(intervalMs);
+            continue;
+        }
         const status = res.body?.data?.status || '';
         if (status && status !== lastStatus) {
             core.info(`Job ${jobId}: ${status}`);
@@ -41450,15 +41485,19 @@ function httpClient(name, options) {
 "use strict";
 
 Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.DEFAULT_RETRY = void 0;
 exports.withRetry = withRetry;
 exports.isTransient = isTransient;
+exports.neverSent = neverSent;
+exports.connectionLost = connectionLost;
 const errors_1 = __nccwpck_require__(17);
+exports.DEFAULT_RETRY = { attempts: 3, baseMs: 500, maxMs: 5000 };
 const defaultSleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /**
- * Exponential backoff for transient failures (Build Spec §5.3): 5xx / 429 / 408
+ * Exponential backoff for transient failures (Build Spec §5.3): 5xx / 429 / 408 and a connection that failed
  * are retried; 4xx (user/build-fixable) fail fast. Caps the delay at maxMs.
  */
-async function withRetry(fn, opts = { attempts: 3, baseMs: 500, maxMs: 5000 }) {
+async function withRetry(fn, opts = exports.DEFAULT_RETRY) {
     const sleep = opts.sleep ?? defaultSleep;
     let lastErr;
     for (let i = 0; i < opts.attempts; i++) {
@@ -41467,7 +41506,8 @@ async function withRetry(fn, opts = { attempts: 3, baseMs: 500, maxMs: 5000 }) {
         }
         catch (e) {
             lastErr = e;
-            if (!isTransient(e) || i === opts.attempts - 1)
+            const again = isTransient(e) || neverSent(e) || (opts.repeatable !== false && connectionLost(e));
+            if (!again || i === opts.attempts - 1)
                 throw e;
             const wait = Math.min(opts.maxMs, opts.baseMs * 2 ** i);
             await sleep(wait);
@@ -41479,6 +41519,18 @@ function isTransient(e) {
     if (!(e instanceof errors_1.HttpError))
         return false;
     return e.status >= 500 || e.status === 429 || e.status === 408;
+}
+const NEVER_SENT = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'EHOSTUNREACH', 'ENETUNREACH']);
+const LOST = new Set(['ECONNRESET', 'ETIMEDOUT', 'EPIPE', 'ECONNABORTED']);
+const codeOf = (e) => String(e?.code ?? '');
+/** The connection was never made, so the server saw no request. */
+function neverSent(e) {
+    return NEVER_SENT.has(codeOf(e));
+}
+/** The connection broke or timed out with the request out: the server may have acted on it. */
+function connectionLost(e) {
+    // @actions/http-client reports its own socket timeout as a plain Error.
+    return LOST.has(codeOf(e)) || (e instanceof Error && e.message.startsWith('Request timeout: '));
 }
 
 

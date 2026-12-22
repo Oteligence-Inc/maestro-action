@@ -202,7 +202,37 @@ describe('which files are read', () => {
   });
 
   it('reports a workspace that is not a git checkout as no files', () => {
+    const warned = jest.spyOn(core, 'warning').mockClear();
     expect(trackedFiles(fs.mkdtempSync(path.join(os.tmpdir(), 'not-git-')))).toBeNull();
+    expect(warned).not.toHaveBeenCalled();
+  });
+
+  it("reads a checkout that belongs to another user, as a container job's does", () => {
+    const root = repo({ 'ok.env': 'DEBUG=true\n' });
+    process.env.GIT_TEST_ASSUME_DIFFERENT_OWNER = '1';
+    try {
+      expect(() => execFileSync('git', ['-C', root, 'ls-files'], { stdio: 'pipe', env: process.env })).toThrow(/dubious ownership/);
+      expect(trackedFiles(root)).toEqual(['ok.env']);
+    } finally {
+      delete process.env.GIT_TEST_ASSUME_DIFFERENT_OWNER;
+    }
+  });
+
+  it("passes on git's own reason for a checkout it cannot read", () => {
+    const root = repo({ 'ok.env': 'DEBUG=true\n' });
+    fs.writeFileSync(path.join(root, '.git', 'index'), 'broken');
+    const warned = jest.spyOn(core, 'warning').mockClear();
+    expect(trackedFiles(root)).toBeNull();
+    expect(warned).toHaveBeenCalledWith(expect.stringMatching(/could not be listed: .*index file/));
+
+    const before = process.env.PATH;
+    process.env.PATH = fs.mkdtempSync(path.join(os.tmpdir(), 'no-git-'));
+    try {
+      expect(trackedFiles(root)).toBeNull();
+    } finally {
+      process.env.PATH = before;
+    }
+    expect(warned).toHaveBeenLastCalledWith(expect.stringMatching(/could not be listed: git is not installed/));
   });
 
   it.each([

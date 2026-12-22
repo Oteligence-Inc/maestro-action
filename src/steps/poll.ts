@@ -1,6 +1,7 @@
 import * as core from '@actions/core';
-import { MaestroApi, expectOk } from '../api';
+import { ApiResponse, MaestroApi, expectOk } from '../api';
 import { JobFailed, JobTimeout } from '../util/errors';
+import { connectionLost, isTransient, neverSent } from '../util/retry';
 
 const TERMINAL = new Set(['COMPLETED', 'FAILED', 'NO_ASSET']);
 
@@ -11,11 +12,20 @@ export interface PollOpts {
   sleep?: (ms: number) => Promise<void>;
 }
 
+/** Status reads that may fail in a row, each after its own retries: the job runs on without them. */
+export const MAX_POLL_FAILURES = 5;
+
+interface JobStatus {
+  data?: { status?: string; customerReason?: string | null };
+  status?: string;
+}
+
 const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /**
  * [7] Poll GET /jobs/{id}/status until terminal. Logs only on status change.
  * COMPLETED → returns; FAILED/NO_ASSET → JobFailed; exhausted → JobTimeout.
+ * A read that Maestro or the network failed is asked again, up to {@link MAX_POLL_FAILURES} in a row.
  */
 export async function pollJob(api: MaestroApi, jobId: string, opts: PollOpts): Promise<string> {
   const sleep = opts.sleep ?? defaultSleep;
@@ -25,11 +35,19 @@ export async function pollJob(api: MaestroApi, jobId: string, opts: PollOpts): P
 
   await sleep(initialWaitMs);
   let lastStatus = '';
+  let failures = 0;
   for (let i = 0; i < maxAttempts; i++) {
-    const res = await api.get<{ data?: { status?: string; customerReason?: string | null }; status?: string }>(
-      `/api/job-manager/jobs/${encodeURIComponent(jobId)}/status`,
-    );
-    expectOk(res, `/jobs/${jobId}/status`);
+    let res: ApiResponse<JobStatus>;
+    try {
+      res = await api.get<JobStatus>(`/api/job-manager/jobs/${encodeURIComponent(jobId)}/status`);
+      expectOk(res, `/jobs/${jobId}/status`);
+      failures = 0;
+    } catch (e) {
+      if (!(isTransient(e) || neverSent(e) || connectionLost(e)) || ++failures > MAX_POLL_FAILURES) throw e;
+      core.info(`Job ${jobId}: its status could not be read (${(e as Error).message}); asking again.`);
+      await sleep(intervalMs);
+      continue;
+    }
     const status = (res.body?.data?.status as string) || '';
     if (status && status !== lastStatus) {
       core.info(`Job ${jobId}: ${status}`);

@@ -161,17 +161,28 @@ export async function fetchRules(
   return { ruleSet: body as unknown as RuleSet, casesDigest, baseline };
 }
 
-/** The repository's tracked files, `/`-separated and relative to its root. */
+/**
+ * The repository's tracked files, `/`-separated and relative to its root; null when git cannot list them, with git's
+ * own reason logged where the folder does look like a checkout.
+ */
 export function trackedFiles(root: string): string[] | null {
   try {
-    // A repository's own config can name an fsmonitor command, which git would run; this read runs none.
-    const out = execFileSync('git', ['-c', 'core.fsmonitor=false', '-C', root, 'ls-files', '-z'], {
+    // A container job's checkout belongs to another user, which git refuses to read unless told it is safe. This read
+    // runs nothing the repository names: its config's fsmonitor command is off.
+    const git = ['-c', 'core.fsmonitor=false', '-c', 'safe.directory=*', '-C', root, 'ls-files', '-z'];
+    const out = execFileSync('git', git, {
       maxBuffer: 64 * 1024 * 1024,
-      stdio: ['ignore', 'pipe', 'ignore'],
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: process.env,
     });
     // A path in a merge conflict is listed once per stage.
     return [...new Set(out.toString('utf8').split('\0').filter((p) => p !== ''))];
-  } catch {
+  } catch (e) {
+    if (fs.existsSync(path.join(root, '.git'))) {
+      const { code, stderr } = e as { code?: string; stderr?: Buffer };
+      const why = code === 'ENOENT' ? 'git is not installed' : printable(String(stderr ?? '').trim().split('\n')[0]);
+      core.warning(`The repository's tracked files could not be listed: ${why || 'git failed'}.`);
+    }
     return null;
   }
 }

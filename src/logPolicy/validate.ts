@@ -52,7 +52,7 @@ export function dockerRunner(docker: string, env: NodeJS.ProcessEnv): Runner {
 
 /** The variables the docker client reads; nothing else of the runner's environment reaches it. */
 const DOCKER_KEYS = ['HOME', 'USER', 'TMPDIR', 'XDG_RUNTIME_DIR', 'DOCKER_HOST', 'DOCKER_CONFIG', 'DOCKER_CONTEXT',
-  'DOCKER_CERT_PATH', 'DOCKER_TLS_VERIFY', 'SYSTEMROOT'];
+  'DOCKER_CERT_PATH', 'DOCKER_TLS_VERIFY', 'SYSTEMROOT', 'USERPROFILE', 'PROGRAMDATA', 'TEMP', 'TMP'];
 
 /**
  * The first regular, executable docker on a PATH that is not inside the workspace, and the environment it runs with:

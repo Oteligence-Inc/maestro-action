@@ -70,7 +70,7 @@ the app image.
 | `jars` | yes, except for `check-only` and `report-deploy` | none | Glob to the JAR or WAR (e.g. `target/*.jar`). When it matches several files, those a build leaves beside the runnable JAR (`original-*` from Maven shade, `*-plain` from Gradle Boot, and `*-sources`, `*-javadoc` and `*-tests` JARs) are set aside and named in the log; exactly one file must remain. |
 | `api-url` | yes | | The Maestro API this run talks to: `https://prod.api.oteligence.com` for hosted Maestro, or your private-cloud install's address. It must be `https://` in every case; a private-cloud install serves plain HTTP out of the box, so put a TLS terminator in front of it. The storage URLs it signs for uploads and downloads must be `https://` too. A host outside `*.oteligence.com` must also be named in `trusted-api-host`. |
 | `trusted-api-host` | no | | A private-cloud install's API hostname, such as `maestro.example.internal`: no scheme, port or path. The Action then accepts `api-url` on that host and refuses every other, an `*.oteligence.com` host included. Leave it unset for hosted Maestro. |
-| `timeout-seconds` | no | `300` | Max wait for each Maestro job. |
+| `timeout-seconds` | no | `300` | Max wait for each Maestro job. An analysis of a large application can take longer than the default. |
 | `fail-on-warnings` | no | `false` | Fail the step if this run made peer services stale. Drift from the lock never fails the step. |
 | `skip-generate-on-inactive` | no | `false` | When the subscription is inactive (402), skip generation, set `generated` to `false` and let the pipeline continue without a new extension, instead of failing the step. |
 | `skip-on-removed-service` | no | `false` | When this service is no longer in the environment's lock, skip generation, set `generated` to `false` and let the pipeline continue, instead of failing the step. Off, a removed or mistyped service fails with a message. |
@@ -573,7 +573,9 @@ mode is Fail or production's default, and is `not-run` otherwise.
 
 | Message | Cause / fix |
 |---|---|
-| `API key is invalid or has been revoked` | Create a new key in Maestro and update the `MAESTRO_API_KEY` secret. |
+| `API key is invalid or has been revoked` | Create a new key on the CI/CD step of the project's instrumentation, or under Manage Account > API Keys, and update the `MAESTRO_API_KEY` secret. |
+| `The repository's tracked files could not be listed: ...` | The log policy check could not read the checkout, for the reason git gives after the colon. Install git in the job's container, or check the repository out again with `actions/checkout`. |
+| `Job ...: its status could not be read (...); asking again` | Maestro or the network did not answer while a job ran. Nothing to do: the job runs on, and the run fails only after several reads in a row fail. |
 | `Maestro refused this API key: Your account belongs to no organization` | The key's owner is in no organization (403 `no_organization`). Create or join one in Maestro, create a key there, and update the `MAESTRO_API_KEY` secret. |
 | `Maestro refused this API key: This API key belongs to an organization you are no longer in` | The key's owner left the key's organization (403 `key_org_left`). Rejoin it, or create a key in the organization the owner is in now and update the secret. |
 | `The member who owns MAESTRO_API_KEY has the Reader role` | job-manager and file-service refuse a Reader's writes. An organization admin can make the key's owner a Project Admin, or the secret can hold a key of a member who is one; the next run picks it up. |

@@ -91,3 +91,20 @@ it("names itself and nothing of the workflow's run", async () => {
     else process.env.ACTIONS_ORCHESTRATION_ID = before;
   }
 });
+
+describe('a connection that breaks', () => {
+  const BASE = 'https://api.oteligence.com';
+  const reset = Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' });
+  afterEach(() => nock.cleanAll());
+
+  it('repeats a GET, and never a POST the server may have acted on', async () => {
+    nock(BASE).get('/a').replyWithError(reset);
+    nock(BASE).get('/a').reply(200, { ok: true });
+    expect((await new MaestroApi(BASE).get('/a')).body).toEqual({ ok: true });
+
+    nock(BASE).post('/a').replyWithError(reset);
+    const again = nock(BASE).post('/a').reply(200, {});
+    await expect(new MaestroApi(BASE).post('/a', {})).rejects.toThrow('socket hang up');
+    expect(again.isDone()).toBe(false);
+  });
+});

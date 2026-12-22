@@ -1,7 +1,7 @@
 import { Readable } from 'stream';
 import { HttpError, KeyScopeError, ReaderKeyError, SubscriptionInactiveError, UserError } from './util/errors';
 import { httpClient } from './util/http';
-import { withRetry } from './util/retry';
+import { DEFAULT_RETRY, withRetry } from './util/retry';
 
 export interface ApiResponse<T = any> {
   statusCode: number;
@@ -11,8 +11,9 @@ export interface ApiResponse<T = any> {
 /**
  * Thin HTTP client for the Maestro API. Sends only `Authorization: Bearer <jwt>` —
  * the gateway injects the signed X-Context-Envelope downstream; the Action never
- * builds it. Transient failures (5xx / 429 / 408) retry with backoff; 4xx returns
- * normally so callers can branch on 404 / 409. Response bodies are never logged.
+ * builds it. Transient failures (5xx / 429 / 408) retry with backoff, as does a connection
+ * that failed, for a POST only when it was never made; 4xx returns normally so callers can
+ * branch on 404 / 409. Response bodies are never logged.
  */
 export class MaestroApi {
   private readonly client = httpClient('maestro-action/0.1', { allowRetries: false });
@@ -89,7 +90,7 @@ export class MaestroApi {
         throw new HttpError(status, path, safeMessage(text));
       }
       return { statusCode: status, body: parse<T>(text) };
-    });
+    }, { ...DEFAULT_RETRY, repeatable: method !== 'POST' });
   }
 
   private url(path: string): string {

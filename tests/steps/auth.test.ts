@@ -72,6 +72,18 @@ it('throws a friendly UserError on 401', async () => {
   await expect(auth(new MaestroApi(BASE), inputs)).rejects.toThrow(/invalid or has been revoked/);
 });
 
+it('keeps the reason for a key whose owner is gone, and names where a new key is made for any other', async () => {
+  const why = 'The user who created this API key no longer has an account, so the key cannot be used.';
+  nock(BASE).post('/api/auth/cli/token').reply(401, { code: 'key_owner_gone', message: why });
+  await expect(auth(new MaestroApi(BASE), inputs)).rejects.toThrow(
+    `${why} Then update the MAESTRO_API_KEY GitHub Secret.`,
+  );
+  nock(BASE).post('/api/auth/cli/token').reply(401, { message: 'invalid' });
+  await expect(auth(new MaestroApi(BASE), inputs)).rejects.toThrow(
+    /Create a new key on the CI\/CD step .*Manage Account > API Keys, and update the MAESTRO_API_KEY/,
+  );
+});
+
 it('throws when no token is returned', async () => {
   nock(BASE).post('/api/auth/cli/token').reply(200, {});
   await expect(auth(new MaestroApi(BASE), inputs)).rejects.toBeInstanceOf(UserError);
