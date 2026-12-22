@@ -212,12 +212,19 @@ describe('which files are read', () => {
 
   it("reads a checkout that belongs to another user, as a container job's does", () => {
     const root = repo({ 'ok.env': 'DEBUG=true\n' });
-    process.env.GIT_TEST_ASSUME_DIFFERENT_OWNER = '1';
+    // A CI runner's own git settings may call every directory safe.
+    const before = { ...process.env };
+    Object.assign(process.env, {
+      GIT_TEST_ASSUME_DIFFERENT_OWNER: '1', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: os.devNull,
+    });
     try {
       expect(() => execFileSync('git', ['-C', root, 'ls-files'], { stdio: 'pipe', env: process.env })).toThrow(/dubious ownership/);
       expect(trackedFiles(root)).toEqual(['ok.env']);
     } finally {
-      delete process.env.GIT_TEST_ASSUME_DIFFERENT_OWNER;
+      for (const name of ['GIT_TEST_ASSUME_DIFFERENT_OWNER', 'GIT_CONFIG_NOSYSTEM', 'GIT_CONFIG_GLOBAL']) {
+        if (before[name] === undefined) delete process.env[name];
+        else process.env[name] = before[name];
+      }
     }
   });
 
