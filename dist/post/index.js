@@ -32013,12 +32013,14 @@ const stream_1 = __nccwpck_require__(2203);
 const errors_1 = __nccwpck_require__(17);
 const http_1 = __nccwpck_require__(4098);
 const retry_1 = __nccwpck_require__(4266);
+const STATUS_IDLE_MS = 30_000;
 /**
  * Thin HTTP client for the Maestro API. Sends only `Authorization: Bearer <jwt>` —
  * the gateway injects the signed X-Context-Envelope downstream; the Action never
  * builds it. Transient failures (5xx / 429 / 408) retry with backoff, as does a connection
  * that failed, for a POST only when it was never made; 4xx returns normally so callers can
- * branch on 404 / 409. Response bodies are never logged.
+ * branch on 404 / 409. A 401 renews the session once and sends the call again. Response bodies
+ * are never logged.
  */
 class MaestroApi {
     constructor(baseUrl) {
@@ -32029,13 +32031,24 @@ class MaestroApi {
             allowRetries: false,
             allowRedirects: false,
         });
+        // A status read that hangs must not hold the wait past its limit.
+        this.statusClient = (0, http_1.httpClient)('maestro-action/0.1', { allowRetries: false, socketTimeout: STATUS_IDLE_MS });
         this.token = null;
+        this.renew = null;
     }
     setToken(token) {
         this.token = token;
     }
+    /** How a session that has expired is replaced. */
+    renewWith(renew) {
+        this.renew = renew;
+    }
     get(path) {
         return this.send('GET', path);
+    }
+    /** One read with no retry of its own, for a caller that asks again itself. */
+    getOnce(path) {
+        return this.renewing(() => this.exchange('GET', path, undefined, true));
     }
     post(path, body) {
         return this.send('POST', path, body);
@@ -32050,9 +32063,9 @@ class MaestroApi {
             const res = await this.uploadClient.request('PUT', presignedUrl, stream_1.Readable.from(bytes), {
                 'Content-Type': 'application/octet-stream',
                 'Content-Length': String(bytes.length),
-            });
+            }).catch(namedFailure);
             const status = res.message.statusCode ?? 0;
-            await res.readBody(); // drain
+            await (0, http_1.readBytes)(res); // drain
             if (status >= 300 && status < 400) {
                 throw new errors_1.UserError(`Maestro storage answered the upload with a redirect (HTTP ${status}); the Action does not follow one.`);
             }
@@ -32066,31 +32079,43 @@ class MaestroApi {
     async getSignedBytes(signedUrl) {
         requireHttps(signedUrl);
         return (0, retry_1.withRetry)(async () => {
-            const res = await this.client.get(signedUrl).catch(namedDowngrade);
+            const res = await this.client.get(signedUrl).catch(namedFailure);
             const status = res.message.statusCode ?? 0;
-            const chunks = [];
-            await new Promise((resolve, reject) => {
-                res.message.on('data', (c) => chunks.push(Buffer.from(c)));
-                res.message.on('end', () => resolve());
-                res.message.on('error', reject);
-            });
+            const bytes = await (0, http_1.readBytes)(res);
             if (status >= 400)
                 throw new errors_1.HttpError(status, '<signed-url>');
-            return Buffer.concat(chunks);
+            return bytes;
         });
     }
     send(method, path, body) {
-        return (0, retry_1.withRetry)(async () => {
-            const data = body != null ? JSON.stringify(body) : '';
-            const res = await this.client.request(method, this.url(path), data, this.headers(body != null));
-            const status = res.message.statusCode ?? 0;
-            const text = await res.readBody();
-            if (status >= 500 || status === 429 || status === 408) {
-                // transient → withRetry retries
-                throw new errors_1.HttpError(status, path, safeMessage(text));
-            }
-            return { statusCode: status, body: parse(text) };
-        }, { ...retry_1.DEFAULT_RETRY, repeatable: method !== 'POST' });
+        return this.renewing(() => (0, retry_1.withRetry)(() => this.exchange(method, path, body), { ...retry_1.DEFAULT_RETRY, repeatable: method !== 'POST' }));
+    }
+    /** Sends a call, and once more under a new session when the one it carried has expired. */
+    async renewing(call) {
+        const res = await call();
+        const renew = this.renew;
+        if (res.statusCode !== 401 || !renew)
+            return res;
+        this.renew = null; // a 401 on the renewal itself is its answer
+        try {
+            await renew();
+        }
+        finally {
+            this.renew = renew;
+        }
+        return call();
+    }
+    /** One request and its answer; a transient status throws, for the caller to retry. */
+    async exchange(method, path, body, status = false) {
+        const data = body != null ? JSON.stringify(body) : '';
+        const client = status ? this.statusClient : this.client;
+        const res = await client.request(method, this.url(path), data, this.headers(body != null));
+        const code = res.message.statusCode ?? 0;
+        const text = await (0, http_1.readText)(res, status ? STATUS_IDLE_MS : undefined);
+        if (code >= 500 || code === 429 || code === 408) {
+            throw new errors_1.HttpError(code, path, safeMessage(text));
+        }
+        return { statusCode: code, body: parse(text) };
     }
     url(path) {
         return `${this.baseUrl}${path}`;
@@ -32192,8 +32217,14 @@ function requireHttps(signedUrl) {
             'Serve the install\'s presigned storage URLs over https (AWS_PRESIGN_ENDPOINT_URL on a private-cloud install).');
     }
 }
-/** http-client refuses a redirect from https to http with advice the Action cannot follow; say what happened. */
-function namedDowngrade(err) {
+/**
+ * A storage failure in words fit for the log. http-client refuses a redirect from https to http with advice the Action
+ * cannot follow, and its timeout names the whole path, whose query is the credential.
+ */
+function namedFailure(err) {
+    if (err instanceof Error && err.message.startsWith(retry_1.TIMEOUT_PREFIX)) {
+        throw new Error(`${retry_1.TIMEOUT_PREFIX}Maestro storage did not answer`);
+    }
     if (err instanceof Error && /Redirect from HTTPS to HTTP/.test(err.message)) {
         throw new errors_1.UserError('Maestro storage redirected the Action from https to http; it follows https only.');
     }
@@ -32732,9 +32763,12 @@ const DOCKER_KEYS = ['HOME', 'USER', 'TMPDIR', 'XDG_RUNTIME_DIR', 'DOCKER_HOST',
  * and the docker client's own variables. Null when there is none.
  */
 function findDocker(workspace, pathList = process.env.PATH ?? '') {
+    // Windows gives one folder several spellings: letter case, and 8.3 short names.
+    const windows = process.platform === 'win32';
+    const real = (p) => (windows ? fs.realpathSync.native(p).toLowerCase() : fs.realpathSync(p));
     const root = (() => {
         try {
-            return fs.realpathSync(workspace);
+            return real(workspace);
         }
         catch {
             return null;
@@ -32745,24 +32779,24 @@ function findDocker(workspace, pathList = process.env.PATH ?? '') {
         if (!dir || !path.isAbsolute(dir))
             return false;
         try {
-            return !inside(fs.realpathSync(dir));
+            return !inside(real(dir));
         }
         catch {
             return true;
         }
     });
     for (const dir of dirs) {
-        const candidate = path.join(dir, process.platform === 'win32' ? 'docker.exe' : 'docker');
+        const candidate = path.join(dir, windows ? 'docker.exe' : 'docker');
         try {
-            const real = fs.realpathSync(candidate);
-            if (inside(real) || !fs.statSync(real).isFile())
+            const docker = real(candidate);
+            if (inside(docker) || !fs.statSync(docker).isFile())
                 continue;
-            fs.accessSync(real, fs.constants.X_OK);
+            fs.accessSync(docker, fs.constants.X_OK);
             const env = { PATH: dirs.join(path.delimiter) };
             for (const k of DOCKER_KEYS)
                 if (process.env[k] !== undefined)
                     env[k] = process.env[k];
-            return { docker: real, env };
+            return { docker, env };
         }
         catch {
             continue;
@@ -33046,6 +33080,8 @@ async function auth(api, inputs) {
     if (!token)
         throw new errors_1.UserError('Auth succeeded but no session token was returned by Maestro.');
     api.setToken(token);
+    // The session outlives most runs, not all: two long waits can pass its hour.
+    api.renewWith(() => auth(api, inputs));
     core.setSecret(token); // the JWT is also a credential — mask it
     core.info(`Authenticated with Maestro${scopeClause(res.body)}.`);
     return { token };
@@ -33528,12 +33564,42 @@ function formatError(err) {
 
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.httpClient = httpClient;
+exports.readBytes = readBytes;
+exports.readText = readText;
 const http_client_1 = __nccwpck_require__(4844);
 /** A client whose User-Agent is exactly this name: the library appends the workflow run's orchestration id to it. */
 function httpClient(name, options) {
     const client = new http_client_1.HttpClient(name, [], options);
     client.userAgent = name;
     return client;
+}
+/** The library's own socket timeout, which it stops watching once the answer's headers are in. */
+const IDLE_MS = 180_000;
+/**
+ * The whole body of an answer. Rejects when the connection breaks or goes quiet part way: the library's readBody never
+ * settles then, and node ends a step that waits on nothing with exit code 0.
+ */
+function readBytes(res, idleMs = IDLE_MS) {
+    return new Promise((resolve, reject) => {
+        const chunks = [];
+        const lost = (why) => () => reject(Object.assign(new Error(why), { code: 'ECONNRESET' }));
+        const quiet = lost('The answer stopped before it was complete');
+        let idle = setTimeout(quiet, idleMs);
+        res.message.on('data', (c) => {
+            clearTimeout(idle);
+            idle = setTimeout(quiet, idleMs);
+            chunks.push(Buffer.from(c));
+        });
+        res.message.on('end', () => resolve(Buffer.concat(chunks)));
+        res.message.on('error', reject);
+        res.message.on('close', () => {
+            clearTimeout(idle);
+            lost('The connection closed before the answer was complete')();
+        });
+    });
+}
+async function readText(res, idleMs) {
+    return (await readBytes(res, idleMs)).toString('utf8');
 }
 
 
@@ -33545,7 +33611,7 @@ function httpClient(name, options) {
 "use strict";
 
 Object.defineProperty(exports, "__esModule", ({ value: true }));
-exports.DEFAULT_RETRY = void 0;
+exports.TIMEOUT_PREFIX = exports.DEFAULT_RETRY = void 0;
 exports.withRetry = withRetry;
 exports.isTransient = isTransient;
 exports.neverSent = neverSent;
@@ -33582,15 +33648,21 @@ function isTransient(e) {
 }
 const NEVER_SENT = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'EHOSTUNREACH', 'ENETUNREACH']);
 const LOST = new Set(['ECONNRESET', 'ETIMEDOUT', 'EPIPE', 'ECONNABORTED']);
+/** How @actions/http-client reports its own socket timeout: a plain Error naming the path. */
+exports.TIMEOUT_PREFIX = 'Request timeout: ';
 const codeOf = (e) => String(e?.code ?? '');
-/** The connection was never made, so the server saw no request. */
+/**
+ * The connection was never made, so the server saw no request: it was refused or timed out while connecting, on every
+ * address when there are several, or the proxy or TLS in front of it never opened.
+ */
 function neverSent(e) {
-    return NEVER_SENT.has(codeOf(e));
+    const { syscall, errors, message } = (e ?? {});
+    return (NEVER_SENT.has(codeOf(e)) || syscall === 'connect' || syscall === 'getaddrinfo' || Array.isArray(errors) ||
+        /^tunneling socket could not be established|before secure TLS connection was established/.test(message ?? ''));
 }
 /** The connection broke or timed out with the request out: the server may have acted on it. */
 function connectionLost(e) {
-    // @actions/http-client reports its own socket timeout as a plain Error.
-    return LOST.has(codeOf(e)) || (e instanceof Error && e.message.startsWith('Request timeout: '));
+    return LOST.has(codeOf(e)) || (e instanceof Error && e.message.startsWith(exports.TIMEOUT_PREFIX));
 }
 
 

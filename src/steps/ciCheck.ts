@@ -72,9 +72,16 @@ export interface CheckRun {
   reason: string | null;
 }
 
-/** The repository as a check reads it: its tracked files (null outside a git checkout) and its mapping. */
+/** Why the tracked files could not be listed, and what the workflow's author does about it. */
+export interface Unlisted {
+  why: string;
+  fix: string;
+}
+
+/** The repository as a check reads it: its tracked files, or null with why they could not be listed, and its mapping. */
 export interface Repo {
   files: string[] | null;
+  unlisted: Unlisted | null;
   mapping: MappingEntry[] | null;
 }
 
@@ -161,11 +168,8 @@ export async function fetchRules(
   return { ruleSet: body as unknown as RuleSet, casesDigest, baseline };
 }
 
-/**
- * The repository's tracked files, `/`-separated and relative to its root; null when git cannot list them, with git's
- * own reason logged where the folder does look like a checkout.
- */
-export function trackedFiles(root: string): string[] | null {
+/** The repository's tracked files, `/`-separated and relative to its root, or why git cannot list them. */
+export function trackedFiles(root: string): string[] | Unlisted {
   try {
     // A container job's checkout belongs to another user, which git refuses to read unless told it is safe. This read
     // runs nothing the repository names: its config's fsmonitor command is off.
@@ -178,12 +182,17 @@ export function trackedFiles(root: string): string[] | null {
     // A path in a merge conflict is listed once per stage.
     return [...new Set(out.toString('utf8').split('\0').filter((p) => p !== ''))];
   } catch (e) {
-    if (fs.existsSync(path.join(root, '.git'))) {
-      const { code, stderr } = e as { code?: string; stderr?: Buffer };
-      const why = code === 'ENOENT' ? 'git is not installed' : printable(String(stderr ?? '').trim().split('\n')[0]);
-      core.warning(`The repository's tracked files could not be listed: ${why || 'git failed'}.`);
+    const { code, stderr } = e as { code?: string; stderr?: Buffer };
+    if (code === 'ENOENT') {
+      // actions/checkout without git unpacks an archive, so there may be no .git to tell the two apart.
+      return { why: 'git is not installed', fix: "install git in the job's container before the checkout" };
     }
-    return null;
+    if (!fs.existsSync(path.join(root, '.git'))) {
+      return { why: 'the workspace is not a git checkout', fix: 'check out the repository before this step' };
+    }
+    const said = String(stderr ?? '').trim().split('\n');
+    const why = printable(said.find((l) => l.startsWith('fatal:')) ?? said[0]);
+    return { why: `git could not list the repository's files (${why || 'it gave no reason'})`, fix: 'repair the checkout' };
   }
 }
 
@@ -306,8 +315,10 @@ function rangeOverSlash(body: string): boolean {
 
 /** The repository's tracked files and its mapping. */
 export function readRepo(root: string): Repo {
-  const files = trackedFiles(root);
-  return { files, mapping: files === null ? null : readMapping(root, files) };
+  const listed = trackedFiles(root);
+  return Array.isArray(listed)
+    ? { files: listed, unlisted: null, mapping: readMapping(root, listed) }
+    : { files: null, unlisted: listed, mapping: null };
 }
 
 /** The tracked files the check reads for one service and environment. */
@@ -546,12 +557,12 @@ export async function runCheck(
   }
   if (repo.files === null) {
     const refused = mode === 'FAIL' || (opts.checkOnly && enforcing(mode));
-    const why = 'the workspace is not a git checkout, and the check reads tracked files only';
+    const why = `${repo.unlisted?.why}, and the check reads tracked files only`;
     if (refused) {
       return {
         outcome: 'failed',
         result: null,
-        reason: `${why}; the environment's mode ${mode} needs the check, so check out the repository before this step`,
+        reason: `${why}; the environment's mode ${mode} needs the check, so ${repo.unlisted?.fix}`,
       };
     }
     core.warning(`Log policy check not run for ${who}: ${why}.`);

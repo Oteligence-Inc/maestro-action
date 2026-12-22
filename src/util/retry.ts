@@ -6,7 +6,7 @@ export interface RetryOpts {
   maxMs: number;
   /** Injectable sleep so tests don't wait real time. */
   sleep?: (ms: number) => Promise<void>;
-  /** False for a request that must not be sent twice: only a failure that never reached the server is then retried. */
+  /** False for a request the server may have acted on when its connection breaks: that is then not sent again. */
   repeatable?: boolean;
 }
 
@@ -46,15 +46,24 @@ export function isTransient(e: unknown): boolean {
 const NEVER_SENT = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'EHOSTUNREACH', 'ENETUNREACH']);
 const LOST = new Set(['ECONNRESET', 'ETIMEDOUT', 'EPIPE', 'ECONNABORTED']);
 
+/** How @actions/http-client reports its own socket timeout: a plain Error naming the path. */
+export const TIMEOUT_PREFIX = 'Request timeout: ';
+
 const codeOf = (e: unknown): string => String((e as { code?: unknown } | null)?.code ?? '');
 
-/** The connection was never made, so the server saw no request. */
+/**
+ * The connection was never made, so the server saw no request: it was refused or timed out while connecting, on every
+ * address when there are several, or the proxy or TLS in front of it never opened.
+ */
 export function neverSent(e: unknown): boolean {
-  return NEVER_SENT.has(codeOf(e));
+  const { syscall, errors, message } = (e ?? {}) as { syscall?: string; errors?: unknown; message?: string };
+  return (
+    NEVER_SENT.has(codeOf(e)) || syscall === 'connect' || syscall === 'getaddrinfo' || Array.isArray(errors) ||
+    /^tunneling socket could not be established|before secure TLS connection was established/.test(message ?? '')
+  );
 }
 
 /** The connection broke or timed out with the request out: the server may have acted on it. */
 export function connectionLost(e: unknown): boolean {
-  // @actions/http-client reports its own socket timeout as a plain Error.
-  return LOST.has(codeOf(e)) || (e instanceof Error && e.message.startsWith('Request timeout: '));
+  return LOST.has(codeOf(e)) || (e instanceof Error && e.message.startsWith(TIMEOUT_PREFIX));
 }

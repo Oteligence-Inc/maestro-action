@@ -189,7 +189,18 @@ const SIGNATURE_LINES = {
   unsigned: 'The build is unsigned: the Maestro platform that built it holds no signing key.',
 } as const;
 
+/** Runs the step, and fails it when node ends before it does: with nothing left to wait on, node exits 0. */
+export function finishing(step: () => Promise<void>): Promise<void> {
+  let done = false;
+  process.on('exit', () => {
+    if (!done) core.setFailed('The Maestro step stopped before it finished; run it again.');
+  });
+  return step().finally(() => {
+    done = true;
+  });
+}
+
 // Only auto-run outside the test harness.
 if (require.main === module) {
-  void run();
+  void finishing(run);
 }

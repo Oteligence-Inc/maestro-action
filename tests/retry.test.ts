@@ -95,6 +95,15 @@ describe('withRetry on a connection that failed', () => {
     expect(await failing(e, false)).toBe(1);
   });
 
+  it.each([
+    ['timed out while connecting', Object.assign(new Error('connect ETIMEDOUT 10.0.0.1:443'), { code: 'ETIMEDOUT', syscall: 'connect' })],
+    ['failed on every address', Object.assign(new Error(''), { code: 'ETIMEDOUT', errors: [coded('ETIMEDOUT'), coded('ECONNREFUSED')] })],
+    ['got no tunnel from the proxy', Object.assign(new Error('tunneling socket could not be established, cause=refused'), { code: 'ECONNRESET' })],
+    ['broke before TLS was up', Object.assign(new Error('Client network socket disconnected before secure TLS connection was established'), { code: 'ECONNRESET' })],
+  ])('sends any request again when the connection %s', async (_name, e) => {
+    expect(await failing(e, false)).toBe(3);
+  });
+
   it('never sends again for a certificate that is not trusted', async () => {
     expect(await failing(coded('DEPTH_ZERO_SELF_SIGNED_CERT'))).toBe(1);
   });

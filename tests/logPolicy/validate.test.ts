@@ -187,12 +187,21 @@ it("gives docker a PATH without the workspace's own or relative directories, and
   fs.writeFileSync(path.join(ws, 'bin', 'docker'), '#!/bin/sh\n', { mode: 0o755 });
   fs.writeFileSync(path.join(outside, 'bin', 'docker'), '#!/bin/sh\n', { mode: 0o755 });
   process.env.INPUT_API_KEY_FOR_TEST = 'never-for-docker';
+  // What Docker Desktop's client needs to find its engine and its settings on Windows.
+  const windows = { SYSTEMROOT: 'C:\\Windows', USERPROFILE: 'C:\\Users\\r', PROGRAMDATA: 'C:\\ProgramData', TEMP: 'C:\\t', TMP: 'C:\\t' };
+  const before = Object.fromEntries(Object.keys(windows).map((k) => [k, process.env[k]]));
+  Object.assign(process.env, windows);
   try {
     const found = findDocker(ws, [path.join(ws, 'bin'), 'relative/bin', path.join(outside, 'dir'), path.join(outside, 'bin')].join(path.delimiter));
     expect(found?.docker).toBe(fs.realpathSync(path.join(outside, 'bin', 'docker')));
     expect(found?.env.PATH).toBe([path.join(outside, 'dir'), path.join(outside, 'bin')].join(path.delimiter));
     expect(JSON.stringify(found?.env)).not.toContain('never-for-docker');
+    expect(found?.env).toMatchObject(windows);
   } finally {
     delete process.env.INPUT_API_KEY_FOR_TEST;
+    for (const [k, v] of Object.entries(before)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
   }
 });

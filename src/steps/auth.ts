@@ -30,6 +30,8 @@ export async function auth(api: MaestroApi, inputs: Inputs): Promise<Session> {
   const token = res.body?.token;
   if (!token) throw new UserError('Auth succeeded but no session token was returned by Maestro.');
   api.setToken(token);
+  // The session outlives most runs, not all: two long waits can pass its hour.
+  api.renewWith(() => auth(api, inputs));
   core.setSecret(token); // the JWT is also a credential — mask it
   core.info(`Authenticated with Maestro${scopeClause(res.body)}.`);
   return { token };

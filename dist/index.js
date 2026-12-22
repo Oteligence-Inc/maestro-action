@@ -35652,12 +35652,14 @@ const stream_1 = __nccwpck_require__(2203);
 const errors_1 = __nccwpck_require__(17);
 const http_1 = __nccwpck_require__(4098);
 const retry_1 = __nccwpck_require__(4266);
+const STATUS_IDLE_MS = 30_000;
 /**
  * Thin HTTP client for the Maestro API. Sends only `Authorization: Bearer <jwt>` —
  * the gateway injects the signed X-Context-Envelope downstream; the Action never
  * builds it. Transient failures (5xx / 429 / 408) retry with backoff, as does a connection
  * that failed, for a POST only when it was never made; 4xx returns normally so callers can
- * branch on 404 / 409. Response bodies are never logged.
+ * branch on 404 / 409. A 401 renews the session once and sends the call again. Response bodies
+ * are never logged.
  */
 class MaestroApi {
     constructor(baseUrl) {
@@ -35668,13 +35670,24 @@ class MaestroApi {
             allowRetries: false,
             allowRedirects: false,
         });
+        // A status read that hangs must not hold the wait past its limit.
+        this.statusClient = (0, http_1.httpClient)('maestro-action/0.1', { allowRetries: false, socketTimeout: STATUS_IDLE_MS });
         this.token = null;
+        this.renew = null;
     }
     setToken(token) {
         this.token = token;
     }
+    /** How a session that has expired is replaced. */
+    renewWith(renew) {
+        this.renew = renew;
+    }
     get(path) {
         return this.send('GET', path);
+    }
+    /** One read with no retry of its own, for a caller that asks again itself. */
+    getOnce(path) {
+        return this.renewing(() => this.exchange('GET', path, undefined, true));
     }
     post(path, body) {
         return this.send('POST', path, body);
@@ -35689,9 +35702,9 @@ class MaestroApi {
             const res = await this.uploadClient.request('PUT', presignedUrl, stream_1.Readable.from(bytes), {
                 'Content-Type': 'application/octet-stream',
                 'Content-Length': String(bytes.length),
-            });
+            }).catch(namedFailure);
             const status = res.message.statusCode ?? 0;
-            await res.readBody(); // drain
+            await (0, http_1.readBytes)(res); // drain
             if (status >= 300 && status < 400) {
                 throw new errors_1.UserError(`Maestro storage answered the upload with a redirect (HTTP ${status}); the Action does not follow one.`);
             }
@@ -35705,31 +35718,43 @@ class MaestroApi {
     async getSignedBytes(signedUrl) {
         requireHttps(signedUrl);
         return (0, retry_1.withRetry)(async () => {
-            const res = await this.client.get(signedUrl).catch(namedDowngrade);
+            const res = await this.client.get(signedUrl).catch(namedFailure);
             const status = res.message.statusCode ?? 0;
-            const chunks = [];
-            await new Promise((resolve, reject) => {
-                res.message.on('data', (c) => chunks.push(Buffer.from(c)));
-                res.message.on('end', () => resolve());
-                res.message.on('error', reject);
-            });
+            const bytes = await (0, http_1.readBytes)(res);
             if (status >= 400)
                 throw new errors_1.HttpError(status, '<signed-url>');
-            return Buffer.concat(chunks);
+            return bytes;
         });
     }
     send(method, path, body) {
-        return (0, retry_1.withRetry)(async () => {
-            const data = body != null ? JSON.stringify(body) : '';
-            const res = await this.client.request(method, this.url(path), data, this.headers(body != null));
-            const status = res.message.statusCode ?? 0;
-            const text = await res.readBody();
-            if (status >= 500 || status === 429 || status === 408) {
-                // transient → withRetry retries
-                throw new errors_1.HttpError(status, path, safeMessage(text));
-            }
-            return { statusCode: status, body: parse(text) };
-        }, { ...retry_1.DEFAULT_RETRY, repeatable: method !== 'POST' });
+        return this.renewing(() => (0, retry_1.withRetry)(() => this.exchange(method, path, body), { ...retry_1.DEFAULT_RETRY, repeatable: method !== 'POST' }));
+    }
+    /** Sends a call, and once more under a new session when the one it carried has expired. */
+    async renewing(call) {
+        const res = await call();
+        const renew = this.renew;
+        if (res.statusCode !== 401 || !renew)
+            return res;
+        this.renew = null; // a 401 on the renewal itself is its answer
+        try {
+            await renew();
+        }
+        finally {
+            this.renew = renew;
+        }
+        return call();
+    }
+    /** One request and its answer; a transient status throws, for the caller to retry. */
+    async exchange(method, path, body, status = false) {
+        const data = body != null ? JSON.stringify(body) : '';
+        const client = status ? this.statusClient : this.client;
+        const res = await client.request(method, this.url(path), data, this.headers(body != null));
+        const code = res.message.statusCode ?? 0;
+        const text = await (0, http_1.readText)(res, status ? STATUS_IDLE_MS : undefined);
+        if (code >= 500 || code === 429 || code === 408) {
+            throw new errors_1.HttpError(code, path, safeMessage(text));
+        }
+        return { statusCode: code, body: parse(text) };
     }
     url(path) {
         return `${this.baseUrl}${path}`;
@@ -35831,8 +35856,14 @@ function requireHttps(signedUrl) {
             'Serve the install\'s presigned storage URLs over https (AWS_PRESIGN_ENDPOINT_URL on a private-cloud install).');
     }
 }
-/** http-client refuses a redirect from https to http with advice the Action cannot follow; say what happened. */
-function namedDowngrade(err) {
+/**
+ * A storage failure in words fit for the log. http-client refuses a redirect from https to http with advice the Action
+ * cannot follow, and its timeout names the whole path, whose query is the credential.
+ */
+function namedFailure(err) {
+    if (err instanceof Error && err.message.startsWith(retry_1.TIMEOUT_PREFIX)) {
+        throw new Error(`${retry_1.TIMEOUT_PREFIX}Maestro storage did not answer`);
+    }
     if (err instanceof Error && /Redirect from HTTPS to HTTP/.test(err.message)) {
         throw new errors_1.UserError('Maestro storage redirected the Action from https to http; it follows https only.');
     }
@@ -36128,6 +36159,7 @@ var __importStar = (this && this.__importStar) || (function () {
 })();
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.run = run;
+exports.finishing = finishing;
 const core = __importStar(__nccwpck_require__(7484));
 const inputs_1 = __nccwpck_require__(8422);
 const api_1 = __nccwpck_require__(6879);
@@ -36300,9 +36332,20 @@ const SIGNATURE_LINES = {
     'not-checked': 'The build is signed, but signing-public-key is not set, so its signature was not checked.',
     unsigned: 'The build is unsigned: the Maestro platform that built it holds no signing key.',
 };
+/** Runs the step, and fails it when node ends before it does: with nothing left to wait on, node exits 0. */
+function finishing(step) {
+    let done = false;
+    process.on('exit', () => {
+        if (!done)
+            core.setFailed('The Maestro step stopped before it finished; run it again.');
+    });
+    return step().finally(() => {
+        done = true;
+    });
+}
 // Only auto-run outside the test harness.
 if (require.main === require.cache[eval('__filename')]) {
-    void run();
+    void finishing(run);
 }
 
 
@@ -38015,9 +38058,12 @@ const DOCKER_KEYS = ['HOME', 'USER', 'TMPDIR', 'XDG_RUNTIME_DIR', 'DOCKER_HOST',
  * and the docker client's own variables. Null when there is none.
  */
 function findDocker(workspace, pathList = process.env.PATH ?? '') {
+    // Windows gives one folder several spellings: letter case, and 8.3 short names.
+    const windows = process.platform === 'win32';
+    const real = (p) => (windows ? fs.realpathSync.native(p).toLowerCase() : fs.realpathSync(p));
     const root = (() => {
         try {
-            return fs.realpathSync(workspace);
+            return real(workspace);
         }
         catch {
             return null;
@@ -38028,24 +38074,24 @@ function findDocker(workspace, pathList = process.env.PATH ?? '') {
         if (!dir || !path.isAbsolute(dir))
             return false;
         try {
-            return !inside(fs.realpathSync(dir));
+            return !inside(real(dir));
         }
         catch {
             return true;
         }
     });
     for (const dir of dirs) {
-        const candidate = path.join(dir, process.platform === 'win32' ? 'docker.exe' : 'docker');
+        const candidate = path.join(dir, windows ? 'docker.exe' : 'docker');
         try {
-            const real = fs.realpathSync(candidate);
-            if (inside(real) || !fs.statSync(real).isFile())
+            const docker = real(candidate);
+            if (inside(docker) || !fs.statSync(docker).isFile())
                 continue;
-            fs.accessSync(real, fs.constants.X_OK);
+            fs.accessSync(docker, fs.constants.X_OK);
             const env = { PATH: dirs.join(path.delimiter) };
             for (const k of DOCKER_KEYS)
                 if (process.env[k] !== undefined)
                     env[k] = process.env[k];
-            return { docker: real, env };
+            return { docker, env };
         }
         catch {
             continue;
@@ -38318,6 +38364,8 @@ async function auth(api, inputs) {
     if (!token)
         throw new errors_1.UserError('Auth succeeded but no session token was returned by Maestro.');
     api.setToken(token);
+    // The session outlives most runs, not all: two long waits can pass its hour.
+    api.renewWith(() => auth(api, inputs));
     core.setSecret(token); // the JWT is also a credential — mask it
     core.info(`Authenticated with Maestro${scopeClause(res.body)}.`);
     return { token };
@@ -38587,10 +38635,7 @@ async function fetchRules(api, projectUid, environment, service, lockedVersionUi
     const casesDigest = typeof body.casesDigest === 'string' ? body.casesDigest : null;
     return { ruleSet: body, casesDigest, baseline };
 }
-/**
- * The repository's tracked files, `/`-separated and relative to its root; null when git cannot list them, with git's
- * own reason logged where the folder does look like a checkout.
- */
+/** The repository's tracked files, `/`-separated and relative to its root, or why git cannot list them. */
 function trackedFiles(root) {
     try {
         // A container job's checkout belongs to another user, which git refuses to read unless told it is safe. This read
@@ -38605,12 +38650,17 @@ function trackedFiles(root) {
         return [...new Set(out.toString('utf8').split('\0').filter((p) => p !== ''))];
     }
     catch (e) {
-        if (fs.existsSync(path.join(root, '.git'))) {
-            const { code, stderr } = e;
-            const why = code === 'ENOENT' ? 'git is not installed' : printable(String(stderr ?? '').trim().split('\n')[0]);
-            core.warning(`The repository's tracked files could not be listed: ${why || 'git failed'}.`);
+        const { code, stderr } = e;
+        if (code === 'ENOENT') {
+            // actions/checkout without git unpacks an archive, so there may be no .git to tell the two apart.
+            return { why: 'git is not installed', fix: "install git in the job's container before the checkout" };
         }
-        return null;
+        if (!fs.existsSync(path.join(root, '.git'))) {
+            return { why: 'the workspace is not a git checkout', fix: 'check out the repository before this step' };
+        }
+        const said = String(stderr ?? '').trim().split('\n');
+        const why = printable(said.find((l) => l.startsWith('fatal:')) ?? said[0]);
+        return { why: `git could not list the repository's files (${why || 'it gave no reason'})`, fix: 'repair the checkout' };
     }
 }
 /** A repository path the platform accepts in a check result. */
@@ -38748,8 +38798,10 @@ function rangeOverSlash(body) {
 }
 /** The repository's tracked files and its mapping. */
 function readRepo(root) {
-    const files = trackedFiles(root);
-    return { files, mapping: files === null ? null : readMapping(root, files) };
+    const listed = trackedFiles(root);
+    return Array.isArray(listed)
+        ? { files: listed, unlisted: null, mapping: readMapping(root, listed) }
+        : { files: null, unlisted: listed, mapping: null };
 }
 /** The tracked files the check reads for one service and environment. */
 function mappedFiles(repo, service, environment) {
@@ -38981,12 +39033,12 @@ async function runCheck(api, projectUid, environment, service, root, repo, opts)
     }
     if (repo.files === null) {
         const refused = mode === 'FAIL' || (opts.checkOnly && enforcing(mode));
-        const why = 'the workspace is not a git checkout, and the check reads tracked files only';
+        const why = `${repo.unlisted?.why}, and the check reads tracked files only`;
         if (refused) {
             return {
                 outcome: 'failed',
                 result: null,
-                reason: `${why}; the environment's mode ${mode} needs the check, so check out the repository before this step`,
+                reason: `${why}; the environment's mode ${mode} needs the check, so ${repo.unlisted?.fix}`,
             };
         }
         core.warning(`Log policy check not run for ${who}: ${why}.`);
@@ -39543,7 +39595,7 @@ function body(s, ctx, names, runUrl) {
 const httpSend = async (method, url, headers, body) => {
     const client = (0, http_1.httpClient)('maestro-action', { allowRetries: false, socketTimeout: 20_000 });
     const res = await client.request(method, url, body ?? null, headers);
-    const text = await res.readBody();
+    const text = await (0, http_1.readText)(res, 20_000);
     let json = null;
     try {
         json = text ? JSON.parse(text) : null;
@@ -39708,46 +39760,47 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", ({ value: true }));
-exports.MAX_POLL_FAILURES = void 0;
 exports.pollJob = pollJob;
 const core = __importStar(__nccwpck_require__(7484));
 const api_1 = __nccwpck_require__(6879);
 const errors_1 = __nccwpck_require__(17);
 const retry_1 = __nccwpck_require__(4266);
+const ciCheck_1 = __nccwpck_require__(4039);
 const TERMINAL = new Set(['COMPLETED', 'FAILED', 'NO_ASSET']);
-/** Status reads that may fail in a row, each after its own retries: the job runs on without them. */
-exports.MAX_POLL_FAILURES = 5;
 const defaultSleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /**
  * [7] Poll GET /jobs/{id}/status until terminal. Logs only on status change.
  * COMPLETED → returns; FAILED/NO_ASSET → JobFailed; exhausted → JobTimeout.
- * A read that Maestro or the network failed is asked again, up to {@link MAX_POLL_FAILURES} in a row.
+ * A read that Maestro or the network failed is asked again until the time is up, for the job runs on without the
+ * Action; when the last read failed too, that failure is what is reported.
  */
 async function pollJob(api, jobId, opts) {
     const sleep = opts.sleep ?? defaultSleep;
-    const initialWaitMs = opts.initialWaitMs ?? 2000;
+    const now = opts.now ?? Date.now;
     const intervalMs = opts.intervalMs ?? 3000;
-    const maxAttempts = Math.max(1, Math.floor((opts.timeoutSeconds * 1000) / intervalMs));
-    await sleep(initialWaitMs);
+    await sleep(opts.initialWaitMs ?? 2000);
+    const deadline = now() + opts.timeoutSeconds * 1000;
     let lastStatus = '';
-    let failures = 0;
-    for (let i = 0; i < maxAttempts; i++) {
+    let unread = null;
+    do {
         let res;
         try {
-            res = await api.get(`/api/job-manager/jobs/${encodeURIComponent(jobId)}/status`);
+            res = await api.getOnce(`/api/job-manager/jobs/${encodeURIComponent(jobId)}/status`);
             (0, api_1.expectOk)(res, `/jobs/${jobId}/status`);
-            failures = 0;
+            unread = null;
         }
         catch (e) {
-            if (!((0, retry_1.isTransient)(e) || (0, retry_1.neverSent)(e) || (0, retry_1.connectionLost)(e)) || ++failures > exports.MAX_POLL_FAILURES)
+            if (!((0, retry_1.isTransient)(e) || (0, retry_1.neverSent)(e) || (0, retry_1.connectionLost)(e)))
                 throw e;
-            core.info(`Job ${jobId}: its status could not be read (${e.message}); asking again.`);
+            if (!unread)
+                core.info(`Job ${jobId}: its status could not be read (${(0, ciCheck_1.printable)((0, errors_1.formatError)(e))}); asking again.`);
+            unread = e;
             await sleep(intervalMs);
             continue;
         }
         const status = res.body?.data?.status || '';
         if (status && status !== lastStatus) {
-            core.info(`Job ${jobId}: ${status}`);
+            core.info(`Job ${jobId}: ${(0, ciCheck_1.printable)(status)}`);
             lastStatus = status;
         }
         if (TERMINAL.has(status)) {
@@ -39756,8 +39809,8 @@ async function pollJob(api, jobId, opts) {
             throw new errors_1.JobFailed(jobId, status, res.body?.data?.customerReason);
         }
         await sleep(intervalMs);
-    }
-    throw new errors_1.JobTimeout(jobId, opts.timeoutSeconds);
+    } while (now() < deadline);
+    throw unread ?? new errors_1.JobTimeout(jobId, opts.timeoutSeconds);
 }
 
 
@@ -41468,12 +41521,42 @@ function formatError(err) {
 
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.httpClient = httpClient;
+exports.readBytes = readBytes;
+exports.readText = readText;
 const http_client_1 = __nccwpck_require__(4844);
 /** A client whose User-Agent is exactly this name: the library appends the workflow run's orchestration id to it. */
 function httpClient(name, options) {
     const client = new http_client_1.HttpClient(name, [], options);
     client.userAgent = name;
     return client;
+}
+/** The library's own socket timeout, which it stops watching once the answer's headers are in. */
+const IDLE_MS = 180_000;
+/**
+ * The whole body of an answer. Rejects when the connection breaks or goes quiet part way: the library's readBody never
+ * settles then, and node ends a step that waits on nothing with exit code 0.
+ */
+function readBytes(res, idleMs = IDLE_MS) {
+    return new Promise((resolve, reject) => {
+        const chunks = [];
+        const lost = (why) => () => reject(Object.assign(new Error(why), { code: 'ECONNRESET' }));
+        const quiet = lost('The answer stopped before it was complete');
+        let idle = setTimeout(quiet, idleMs);
+        res.message.on('data', (c) => {
+            clearTimeout(idle);
+            idle = setTimeout(quiet, idleMs);
+            chunks.push(Buffer.from(c));
+        });
+        res.message.on('end', () => resolve(Buffer.concat(chunks)));
+        res.message.on('error', reject);
+        res.message.on('close', () => {
+            clearTimeout(idle);
+            lost('The connection closed before the answer was complete')();
+        });
+    });
+}
+async function readText(res, idleMs) {
+    return (await readBytes(res, idleMs)).toString('utf8');
 }
 
 
@@ -41485,7 +41568,7 @@ function httpClient(name, options) {
 "use strict";
 
 Object.defineProperty(exports, "__esModule", ({ value: true }));
-exports.DEFAULT_RETRY = void 0;
+exports.TIMEOUT_PREFIX = exports.DEFAULT_RETRY = void 0;
 exports.withRetry = withRetry;
 exports.isTransient = isTransient;
 exports.neverSent = neverSent;
@@ -41522,15 +41605,21 @@ function isTransient(e) {
 }
 const NEVER_SENT = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'EHOSTUNREACH', 'ENETUNREACH']);
 const LOST = new Set(['ECONNRESET', 'ETIMEDOUT', 'EPIPE', 'ECONNABORTED']);
+/** How @actions/http-client reports its own socket timeout: a plain Error naming the path. */
+exports.TIMEOUT_PREFIX = 'Request timeout: ';
 const codeOf = (e) => String(e?.code ?? '');
-/** The connection was never made, so the server saw no request. */
+/**
+ * The connection was never made, so the server saw no request: it was refused or timed out while connecting, on every
+ * address when there are several, or the proxy or TLS in front of it never opened.
+ */
 function neverSent(e) {
-    return NEVER_SENT.has(codeOf(e));
+    const { syscall, errors, message } = (e ?? {});
+    return (NEVER_SENT.has(codeOf(e)) || syscall === 'connect' || syscall === 'getaddrinfo' || Array.isArray(errors) ||
+        /^tunneling socket could not be established|before secure TLS connection was established/.test(message ?? ''));
 }
 /** The connection broke or timed out with the request out: the server may have acted on it. */
 function connectionLost(e) {
-    // @actions/http-client reports its own socket timeout as a plain Error.
-    return LOST.has(codeOf(e)) || (e instanceof Error && e.message.startsWith('Request timeout: '));
+    return LOST.has(codeOf(e)) || (e instanceof Error && e.message.startsWith(exports.TIMEOUT_PREFIX));
 }
 
 
