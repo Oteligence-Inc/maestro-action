@@ -69,6 +69,13 @@ it('POSTs the run metadata to the project deploy-runs endpoint (in_progress)', a
   expect(seen.completedAt).toBeUndefined();
 });
 
+it('sends the completed report again when no answer came, so the run is not left in progress', async () => {
+  nock(BASE).post(PATH).reply(504, { message: 'Job Manager stopped before it answered.' });
+  const again = nock(BASE).post(PATH, (b) => b.status === 'completed').reply(200, {});
+  await reportDeployRun(client(), inputs, 'proj_1', 'completed', 'success');
+  expect(again.isDone()).toBe(true);
+});
+
 it('sends conclusion + completedAt on the completed report', async () => {
   let seen: any;
   nock(BASE).post(PATH, (b) => { seen = b; return true; }).reply(200, {});

@@ -123,6 +123,11 @@ describe('a connection that breaks', () => {
     nock(BASE).post('/a').reply(200, { ok: true });
     expect((await new MaestroApi(BASE).post('/a', {}, true)).body).toEqual({ ok: true });
   });
+
+  it('keeps the trace id of a server error, so the log can be matched to it', async () => {
+    nock(BASE).post('/a').reply(504, { error: 'Job Manager stopped before it answered.', traceId: 'abc123' });
+    await expect(new MaestroApi(BASE).post('/a', {})).rejects.toThrow('stopped before it answered. [trace: abc123]');
+  });
 });
 
 describe('an answer that is cut off', () => {

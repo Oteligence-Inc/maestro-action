@@ -1,5 +1,5 @@
 import * as https from 'https';
-import { formatError, UserError } from '../src/util/errors';
+import { formatError, HttpError, UserError } from '../src/util/errors';
 
 describe('formatError', () => {
   it('keeps a plain error message', () => {
@@ -13,6 +13,15 @@ describe('formatError', () => {
     });
     const text = formatError(err);
     expect(text).toMatch(/^Could not reach the Maestro API: .*ECONNREFUSED (127\.0\.0\.1|::1):1\b/);
+  });
+
+  it('never says to retry what may still finish: a 504 with nothing said is one', () => {
+    expect(formatError(new HttpError(504, '/api/x'))).toBe(
+      'Maestro API error (HTTP 504). No answer came, and it may still finish: check the Maestro dashboard before you run this again.',
+    );
+    expect(formatError(new HttpError(500, '/api/x'))).toBe(
+      'Maestro API error (HTTP 500). Please retry; if it persists, contact support.',
+    );
   });
 
   it('falls back to the error code, then the name, when nothing else says what failed', () => {

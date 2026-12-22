@@ -35657,7 +35657,8 @@ const STATUS_IDLE_MS = 30_000;
  * Thin HTTP client for the Maestro API. Sends only `Authorization: Bearer <jwt>` —
  * the gateway injects the signed X-Context-Envelope downstream; the Action never
  * builds it. Transient failures (5xx / 429 / 408) retry with backoff, as does a connection
- * that failed, for a POST only when it was never made; 4xx returns normally so callers can
+ * that failed; a POST the server may have acted on (a 504, or a connection lost after it was
+ * sent) only when its caller says twice does no harm. 4xx returns normally so callers can
  * branch on 404 / 409. A 401 renews the session once and sends the call again. Response bodies
  * are never logged.
  */
@@ -35753,7 +35754,8 @@ class MaestroApi {
         const code = res.message.statusCode ?? 0;
         const text = await (0, http_1.readText)(res, status ? STATUS_IDLE_MS : undefined);
         if (code >= 500 || code === 429 || code === 408) {
-            throw new errors_1.HttpError(code, path, safeMessage(text));
+            const said = parse(text);
+            throw new errors_1.HttpError(code, path, messageOf(said), traceOf(said));
         }
         return { statusCode: code, body: parse(text) };
     }
@@ -35809,9 +35811,6 @@ function parse(text) {
     catch {
         return undefined;
     }
-}
-function safeMessage(text) {
-    return messageOf(parse(text));
 }
 /**
  * Extract a short, safe human message from a parsed body — never the whole body. Reads `message`
@@ -40158,7 +40157,8 @@ async function reportDeploy(api, inputs) {
     let status;
     let body;
     try {
-        const res = await api.post(path, { buildJobId: inputs.buildJobId, run });
+        // Job-manager answers a run's second report with the first, so a lost answer is asked for again.
+        const res = await api.post(path, { buildJobId: inputs.buildJobId, run }, true);
         status = res.statusCode;
         body = res.body;
     }
@@ -40314,7 +40314,7 @@ async function reportDeployRun(api, inputs, projectUid, status, conclusion) {
         completedAt: status === 'completed' ? now : undefined,
     };
     try {
-        const res = await api.post(`${(0, resolveConfig_1.envBase)(projectUid)}/deploy-runs`, body);
+        const res = await api.post(`${(0, resolveConfig_1.envBase)(projectUid)}/deploy-runs`, body, true);
         if (res.statusCode >= 400) {
             core.warning(`Maestro: recording the CI run returned ${res.statusCode} (non-fatal).`);
         }
@@ -41496,7 +41496,10 @@ function formatError(err) {
         if (err.serverMessage)
             return `${err.message}`;
         const trace = err.traceId ? ` [trace: ${err.traceId}]` : '';
-        return `Maestro API error (HTTP ${err.status})${trace}. Please retry; if it persists, contact support.`;
+        const next = err.status === 504
+            ? 'No answer came, and it may still finish: check the Maestro dashboard before you run this again.'
+            : 'Please retry; if it persists, contact support.';
+        return `Maestro API error (HTTP ${err.status})${trace}. ${next}`;
     }
     if (err instanceof Error || util_1.types.isNativeError(err)) {
         // Generic: keep the message, drop the stack. Node's dual-stack connect fails with an empty-message
@@ -41579,7 +41582,8 @@ exports.DEFAULT_RETRY = { attempts: 3, baseMs: 500, maxMs: 5000 };
 const defaultSleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /**
  * Exponential backoff for transient failures (Build Spec §5.3): 5xx / 429 / 408 and a connection that failed
- * are retried; 4xx (user/build-fixable) fail fast. Caps the delay at maxMs.
+ * are retried, except where the server may have acted (mayHaveActed) on a request that is not repeatable;
+ * 4xx (user/build-fixable) fail fast. Caps the delay at maxMs.
  */
 async function withRetry(fn, opts = exports.DEFAULT_RETRY) {
     const sleep = opts.sleep ?? defaultSleep;

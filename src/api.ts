@@ -14,7 +14,8 @@ export interface ApiResponse<T = any> {
  * Thin HTTP client for the Maestro API. Sends only `Authorization: Bearer <jwt>` —
  * the gateway injects the signed X-Context-Envelope downstream; the Action never
  * builds it. Transient failures (5xx / 429 / 408) retry with backoff, as does a connection
- * that failed, for a POST only when it was never made; 4xx returns normally so callers can
+ * that failed; a POST the server may have acted on (a 504, or a connection lost after it was
+ * sent) only when its caller says twice does no harm. 4xx returns normally so callers can
  * branch on 404 / 409. A 401 renews the session once and sends the call again. Response bodies
  * are never logged.
  */
@@ -117,7 +118,8 @@ export class MaestroApi {
     const code = res.message.statusCode ?? 0;
     const text = await readText(res, status ? STATUS_IDLE_MS : undefined);
     if (code >= 500 || code === 429 || code === 408) {
-      throw new HttpError(code, path, safeMessage(text));
+      const said = parse<any>(text);
+      throw new HttpError(code, path, messageOf(said), traceOf(said));
     }
     return { statusCode: code, body: parse<T>(text) };
   }
@@ -173,10 +175,6 @@ function parse<T>(text: string): T {
   } catch {
     return undefined as unknown as T;
   }
-}
-
-function safeMessage(text: string): string | undefined {
-  return messageOf(parse<any>(text));
 }
 
 /**

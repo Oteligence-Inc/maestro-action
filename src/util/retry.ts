@@ -16,7 +16,8 @@ const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
 /**
  * Exponential backoff for transient failures (Build Spec §5.3): 5xx / 429 / 408 and a connection that failed
- * are retried; 4xx (user/build-fixable) fail fast. Caps the delay at maxMs.
+ * are retried, except where the server may have acted (mayHaveActed) on a request that is not repeatable;
+ * 4xx (user/build-fixable) fail fast. Caps the delay at maxMs.
  */
 export async function withRetry<T>(
   fn: () => Promise<T>,

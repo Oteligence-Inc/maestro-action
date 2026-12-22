@@ -140,7 +140,11 @@ export function formatError(err: unknown): string {
   if (err instanceof HttpError) {
     if (err.serverMessage) return `${err.message}`;
     const trace = err.traceId ? ` [trace: ${err.traceId}]` : '';
-    return `Maestro API error (HTTP ${err.status})${trace}. Please retry; if it persists, contact support.`;
+    const next =
+      err.status === 504
+        ? 'No answer came, and it may still finish: check the Maestro dashboard before you run this again.'
+        : 'Please retry; if it persists, contact support.';
+    return `Maestro API error (HTTP ${err.status})${trace}. ${next}`;
   }
   if (err instanceof Error || types.isNativeError(err)) {
     // Generic: keep the message, drop the stack. Node's dual-stack connect fails with an empty-message
