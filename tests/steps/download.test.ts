@@ -217,6 +217,23 @@ it('tells a server with no build records (no field) from a build with none (null
   expect((await downloadArtifacts(client(), 'build_7', 'fund-transfer')).record).toBeNull();
 });
 
+it('leaves no file behind when the bundle does not extract', async () => {
+  const whole = new AdmZip();
+  whole.addFile('extension.jar', Buffer.from('EXT'));
+  whole.addFile('damaged.jar', Buffer.from('DAMAGED'.repeat(50)));
+  const bytes = whole.toBuffer();
+  // One byte of the damaged entry's data, which follows its name.
+  bytes[bytes.indexOf('damaged.jar') + 'damaged.jar'.length + 4] ^= 0xff;
+  nock(BASE)
+    .get('/api/job-manager/jobs/build_damaged/download')
+    .reply(200, { status: 'OK', data: { bundleZipUrl: 'https://s3.example.com/bundle.zip', individualArtifacts: {} } });
+  nock('https://s3.example.com').get('/bundle.zip').reply(200, bytes);
+
+  await expect(downloadArtifacts(client(), 'build_damaged', 'fund-transfer')).rejects.toThrow('damaged.jar');
+
+  expect(fs.existsSync(path.join(process.env.RUNNER_TEMP as string, 'maestro', 'build_damaged'))).toBe(false);
+});
+
 it('extracts into an empty folder, so nothing left from an earlier run is checked or shipped', async () => {
   const stale = path.join(process.env.RUNNER_TEMP as string, 'maestro', 'build_8', 'extension');
   fs.mkdirSync(stale, { recursive: true });

@@ -74,3 +74,20 @@ describe('signed storage URLs travel over https only', () => {
     expect(() => requireHttps('not a url')).toThrow(/cannot read/);
   });
 });
+
+it("names itself and nothing of the workflow's run", async () => {
+  const before = process.env.ACTIONS_ORCHESTRATION_ID;
+  process.env.ACTIONS_ORCHESTRATION_ID = 'run-7.deploy.__default';
+  try {
+    const seen: unknown[] = [];
+    nock('https://api.oteligence.com').get('/x').reply(function () {
+      seen.push(this.req.headers['user-agent']);
+      return [200, '{}'];
+    });
+    await new MaestroApi('https://api.oteligence.com').get('/x');
+    expect(seen.flat()).toEqual(['maestro-action/0.1']);
+  } finally {
+    if (before === undefined) delete process.env.ACTIONS_ORCHESTRATION_ID;
+    else process.env.ACTIONS_ORCHESTRATION_ID = before;
+  }
+});

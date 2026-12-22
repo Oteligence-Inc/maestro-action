@@ -32009,9 +32009,9 @@ exports.expectOk = expectOk;
 exports.messageOf = messageOf;
 exports.traceOf = traceOf;
 exports.requireHttps = requireHttps;
-const http_client_1 = __nccwpck_require__(4844);
 const stream_1 = __nccwpck_require__(2203);
 const errors_1 = __nccwpck_require__(17);
+const http_1 = __nccwpck_require__(4098);
 const retry_1 = __nccwpck_require__(4266);
 /**
  * Thin HTTP client for the Maestro API. Sends only `Authorization: Bearer <jwt>` —
@@ -32022,9 +32022,9 @@ const retry_1 = __nccwpck_require__(4266);
 class MaestroApi {
     constructor(baseUrl) {
         this.baseUrl = baseUrl;
-        this.client = new http_client_1.HttpClient('maestro-action/0.1', [], { allowRetries: false });
+        this.client = (0, http_1.httpClient)('maestro-action/0.1', { allowRetries: false });
         // A followed redirect would send the upload's stream again after it was read; a presigned PUT never moves.
-        this.uploadClient = new http_client_1.HttpClient('maestro-action/0.1', [], {
+        this.uploadClient = (0, http_1.httpClient)('maestro-action/0.1', {
             allowRetries: false,
             allowRedirects: false,
         });
@@ -33509,6 +33509,24 @@ function formatError(err) {
         return `Could not reach the Maestro API: ${detail}`;
     }
     return 'Unknown error';
+}
+
+
+/***/ }),
+
+/***/ 4098:
+/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+
+"use strict";
+
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.httpClient = httpClient;
+const http_client_1 = __nccwpck_require__(4844);
+/** A client whose User-Agent is exactly this name: the library appends the workflow run's orchestration id to it. */
+function httpClient(name, options) {
+    const client = new http_client_1.HttpClient(name, [], options);
+    client.userAgent = name;
+    return client;
 }
 
 

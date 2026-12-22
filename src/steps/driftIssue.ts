@@ -1,6 +1,6 @@
 import * as core from '@actions/core';
 import * as crypto from 'crypto';
-import { HttpClient } from '@actions/http-client';
+import { httpClient } from '../util/http';
 
 /** The label every drift issue asks for; it is found again by its marker, since GitHub may drop a label. */
 export const LABEL = 'maestro-drift';
@@ -168,7 +168,7 @@ interface Issue {
 
 /** The default transport: @actions/http-client, which honours the runner's proxy settings, 20 s per request. */
 const httpSend: GitHubSend = async (method, url, headers, body) => {
-  const client = new HttpClient('maestro-action', [], { allowRetries: false, socketTimeout: 20_000 });
+  const client = httpClient('maestro-action', { allowRetries: false, socketTimeout: 20_000 });
   const res = await client.request(method, url, body ?? null, headers);
   const text = await res.readBody();
   let json: unknown = null;

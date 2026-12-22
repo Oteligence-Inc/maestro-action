@@ -47,7 +47,8 @@ jobs:
           echo "dist/ matches source."
 
   # The services' images are scanned the same way: a Critical vulnerability with a fixed version fails, and every
-  # fixable one is listed. The database is downloaded, so no package name leaves the runner.
+  # fixable one is listed. The database is downloaded, so no package name leaves the runner. Bump or
+  # override the package, or waive one finding by id in .grype.yaml with its reason.
   packages:
     name: Known vulnerabilities
     runs-on: ubuntu-latest
