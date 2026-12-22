@@ -47,6 +47,13 @@ afterEach(() => {
   }
 });
 
+it('reports again when no answer came: the first may be recorded, and the second then answers it', async () => {
+  nock(BASE).post(PATH).reply(504, { message: 'Job Manager stopped before it answered.' });
+  nock(BASE).post(PATH).reply(200, { status: 'OK', data: { id: 'evt_1' } });
+  await expect(reportDeploy(client(), inputs)).resolves.toBe('already-recorded');
+  expect(core.warning).not.toHaveBeenCalled();
+});
+
 it('posts the build and the run that deployed it, and records the outcome', async () => {
   let sent: any;
   nock(BASE)

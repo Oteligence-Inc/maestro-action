@@ -65,7 +65,7 @@ export async function reportDeployRun(
   };
 
   try {
-    const res = await api.post(`${envBase(projectUid)}/deploy-runs`, body);
+    const res = await api.post(`${envBase(projectUid)}/deploy-runs`, body, true);
     if (res.statusCode >= 400) {
       core.warning(`Maestro: recording the CI run returned ${res.statusCode} (non-fatal).`);
     } else {

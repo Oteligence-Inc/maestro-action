@@ -11,7 +11,7 @@ import { UserError } from '../util/errors';
 export async function auth(api: MaestroApi, inputs: Inputs): Promise<Session> {
   api.setToken(inputs.apiKey); // the cli/token endpoint authenticates the ak_ key as Bearer
   const query = inputs.orgId ? `?orgId=${encodeURIComponent(inputs.orgId)}` : '';
-  const res = await api.post<ExchangeResponse>(`/api/auth/cli/token${query}`, {});
+  const res = await api.post<ExchangeResponse>(`/api/auth/cli/token${query}`, {}, true);
   const refusal = typeof res.body?.message === 'string' ? res.body.message : '';
   if (res.body?.code === 'org_required') {
     throw new UserError(`${refusal}. Set the "org-id" input to the id of the organization to act for.`);

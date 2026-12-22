@@ -90,6 +90,7 @@ describe('withRetry on a connection that failed', () => {
     ['EPIPE', coded('EPIPE')],
     ['ECONNABORTED', coded('ECONNABORTED')],
     ["the client's own timeout", new Error('Request timeout: /api/x')],
+    ["the gateway's word that no answer came (504)", new HttpError(504, '/api/x')],
   ])('after %s sends again only what may be sent twice', async (_name, e) => {
     expect(await failing(e)).toBe(3);
     expect(await failing(e, false)).toBe(1);
@@ -102,6 +103,10 @@ describe('withRetry on a connection that failed', () => {
     ['broke before TLS was up', Object.assign(new Error('Client network socket disconnected before secure TLS connection was established'), { code: 'ECONNRESET' })],
   ])('sends any request again when the connection %s', async (_name, e) => {
     expect(await failing(e, false)).toBe(3);
+  });
+
+  it('sends any request again after a 503, which reached no service', async () => {
+    expect(await failing(new HttpError(503, '/api/x'), false)).toBe(3);
   });
 
   it('never sends again for a certificate that is not trusted', async () => {

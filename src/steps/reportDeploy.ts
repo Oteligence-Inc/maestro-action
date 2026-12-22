@@ -28,7 +28,8 @@ export async function reportDeploy(api: MaestroApi, inputs: Inputs): Promise<Dep
   let status: number;
   let body: any;
   try {
-    const res = await api.post<any>(path, { buildJobId: inputs.buildJobId, run });
+    // Job-manager answers a run's second report with the first, so a lost answer is asked for again.
+    const res = await api.post<any>(path, { buildJobId: inputs.buildJobId, run }, true);
     status = res.statusCode;
     body = res.body;
   } catch (err) {

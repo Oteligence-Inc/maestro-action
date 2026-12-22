@@ -6,7 +6,7 @@ export interface RetryOpts {
   maxMs: number;
   /** Injectable sleep so tests don't wait real time. */
   sleep?: (ms: number) => Promise<void>;
-  /** False for a request the server may have acted on when its connection breaks: that is then not sent again. */
+  /** False for a request that must not be done twice: not sent again once the server may have acted on it. */
   repeatable?: boolean;
 }
 
@@ -16,7 +16,8 @@ const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
 /**
  * Exponential backoff for transient failures (Build Spec §5.3): 5xx / 429 / 408 and a connection that failed
- * are retried; 4xx (user/build-fixable) fail fast. Caps the delay at maxMs.
+ * are retried, except where the server may have acted (mayHaveActed) on a request that is not repeatable;
+ * 4xx (user/build-fixable) fail fast. Caps the delay at maxMs.
  */
 export async function withRetry<T>(
   fn: () => Promise<T>,
@@ -29,7 +30,7 @@ export async function withRetry<T>(
       return await fn();
     } catch (e) {
       lastErr = e;
-      const again = isTransient(e) || neverSent(e) || (opts.repeatable !== false && connectionLost(e));
+      const again = mayHaveActed(e) ? opts.repeatable !== false : isTransient(e) || neverSent(e);
       if (!again || i === opts.attempts - 1) throw e;
       const wait = Math.min(opts.maxMs, opts.baseMs * 2 ** i);
       await sleep(wait);
@@ -63,7 +64,14 @@ export function neverSent(e: unknown): boolean {
   );
 }
 
-/** The connection broke or timed out with the request out: the server may have acted on it. */
-export function connectionLost(e: unknown): boolean {
-  return LOST.has(codeOf(e)) || (e instanceof Error && e.message.startsWith(TIMEOUT_PREFIX));
+/**
+ * The request went out and no answer came: the connection broke or timed out, or the gateway says so of the service
+ * behind it (504). The server may have acted on it, and may still be acting.
+ */
+export function mayHaveActed(e: unknown): boolean {
+  if (neverSent(e)) return false;
+  return (
+    (e instanceof HttpError && e.status === 504) ||
+    LOST.has(codeOf(e)) || (e instanceof Error && e.message.startsWith(TIMEOUT_PREFIX))
+  );
 }

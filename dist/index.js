@@ -35657,7 +35657,8 @@ const STATUS_IDLE_MS = 30_000;
  * Thin HTTP client for the Maestro API. Sends only `Authorization: Bearer <jwt>` —
  * the gateway injects the signed X-Context-Envelope downstream; the Action never
  * builds it. Transient failures (5xx / 429 / 408) retry with backoff, as does a connection
- * that failed, for a POST only when it was never made; 4xx returns normally so callers can
+ * that failed; a POST the server may have acted on (a 504, or a connection lost after it was
+ * sent) only when its caller says twice does no harm. 4xx returns normally so callers can
  * branch on 404 / 409. A 401 renews the session once and sends the call again. Response bodies
  * are never logged.
  */
@@ -35689,8 +35690,9 @@ class MaestroApi {
     getOnce(path) {
         return this.renewing(() => this.exchange('GET', path, undefined, true));
     }
-    post(path, body) {
-        return this.send('POST', path, body);
+    /** @param repeatable whether doing it twice does no harm, so it is sent again when no answer came */
+    post(path, body, repeatable = false) {
+        return this.send('POST', path, body, repeatable);
     }
     put(path, body) {
         return this.send('PUT', path, body);
@@ -35726,8 +35728,8 @@ class MaestroApi {
             return bytes;
         });
     }
-    send(method, path, body) {
-        return this.renewing(() => (0, retry_1.withRetry)(() => this.exchange(method, path, body), { ...retry_1.DEFAULT_RETRY, repeatable: method !== 'POST' }));
+    send(method, path, body, repeatable = true) {
+        return this.renewing(() => (0, retry_1.withRetry)(() => this.exchange(method, path, body), { ...retry_1.DEFAULT_RETRY, repeatable }));
     }
     /** Sends a call, and once more under a new session when the one it carried has expired. */
     async renewing(call) {
@@ -35752,7 +35754,8 @@ class MaestroApi {
         const code = res.message.statusCode ?? 0;
         const text = await (0, http_1.readText)(res, status ? STATUS_IDLE_MS : undefined);
         if (code >= 500 || code === 429 || code === 408) {
-            throw new errors_1.HttpError(code, path, safeMessage(text));
+            const said = parse(text);
+            throw new errors_1.HttpError(code, path, messageOf(said), traceOf(said));
         }
         return { statusCode: code, body: parse(text) };
     }
@@ -35808,9 +35811,6 @@ function parse(text) {
     catch {
         return undefined;
     }
-}
-function safeMessage(text) {
-    return messageOf(parse(text));
 }
 /**
  * Extract a short, safe human message from a parsed body — never the whole body. Reads `message`
@@ -38344,7 +38344,7 @@ const errors_1 = __nccwpck_require__(17);
 async function auth(api, inputs) {
     api.setToken(inputs.apiKey); // the cli/token endpoint authenticates the ak_ key as Bearer
     const query = inputs.orgId ? `?orgId=${encodeURIComponent(inputs.orgId)}` : '';
-    const res = await api.post(`/api/auth/cli/token${query}`, {});
+    const res = await api.post(`/api/auth/cli/token${query}`, {}, true);
     const refusal = typeof res.body?.message === 'string' ? res.body.message : '';
     if (res.body?.code === 'org_required') {
         throw new errors_1.UserError(`${refusal}. Set the "org-id" input to the id of the organization to act for.`);
@@ -39790,7 +39790,7 @@ async function pollJob(api, jobId, opts) {
             unread = null;
         }
         catch (e) {
-            if (!((0, retry_1.isTransient)(e) || (0, retry_1.neverSent)(e) || (0, retry_1.connectionLost)(e)))
+            if (!((0, retry_1.isTransient)(e) || (0, retry_1.neverSent)(e) || (0, retry_1.mayHaveActed)(e)))
                 throw e;
             if (!unread)
                 core.info(`Job ${jobId}: its status could not be read (${(0, ciCheck_1.printable)((0, errors_1.formatError)(e))}); asking again.`);
@@ -40157,7 +40157,8 @@ async function reportDeploy(api, inputs) {
     let status;
     let body;
     try {
-        const res = await api.post(path, { buildJobId: inputs.buildJobId, run });
+        // Job-manager answers a run's second report with the first, so a lost answer is asked for again.
+        const res = await api.post(path, { buildJobId: inputs.buildJobId, run }, true);
         status = res.statusCode;
         body = res.body;
     }
@@ -40313,7 +40314,7 @@ async function reportDeployRun(api, inputs, projectUid, status, conclusion) {
         completedAt: status === 'completed' ? now : undefined,
     };
     try {
-        const res = await api.post(`${(0, resolveConfig_1.envBase)(projectUid)}/deploy-runs`, body);
+        const res = await api.post(`${(0, resolveConfig_1.envBase)(projectUid)}/deploy-runs`, body, true);
         if (res.statusCode >= 400) {
             core.warning(`Maestro: recording the CI run returned ${res.statusCode} (non-fatal).`);
         }
@@ -41495,7 +41496,10 @@ function formatError(err) {
         if (err.serverMessage)
             return `${err.message}`;
         const trace = err.traceId ? ` [trace: ${err.traceId}]` : '';
-        return `Maestro API error (HTTP ${err.status})${trace}. Please retry; if it persists, contact support.`;
+        const next = err.status === 504
+            ? 'No answer came, and it may still finish: check the Maestro dashboard before you run this again.'
+            : 'Please retry; if it persists, contact support.';
+        return `Maestro API error (HTTP ${err.status})${trace}. ${next}`;
     }
     if (err instanceof Error || util_1.types.isNativeError(err)) {
         // Generic: keep the message, drop the stack. Node's dual-stack connect fails with an empty-message
@@ -41572,13 +41576,14 @@ exports.TIMEOUT_PREFIX = exports.DEFAULT_RETRY = void 0;
 exports.withRetry = withRetry;
 exports.isTransient = isTransient;
 exports.neverSent = neverSent;
-exports.connectionLost = connectionLost;
+exports.mayHaveActed = mayHaveActed;
 const errors_1 = __nccwpck_require__(17);
 exports.DEFAULT_RETRY = { attempts: 3, baseMs: 500, maxMs: 5000 };
 const defaultSleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /**
  * Exponential backoff for transient failures (Build Spec §5.3): 5xx / 429 / 408 and a connection that failed
- * are retried; 4xx (user/build-fixable) fail fast. Caps the delay at maxMs.
+ * are retried, except where the server may have acted (mayHaveActed) on a request that is not repeatable;
+ * 4xx (user/build-fixable) fail fast. Caps the delay at maxMs.
  */
 async function withRetry(fn, opts = exports.DEFAULT_RETRY) {
     const sleep = opts.sleep ?? defaultSleep;
@@ -41589,7 +41594,7 @@ async function withRetry(fn, opts = exports.DEFAULT_RETRY) {
         }
         catch (e) {
             lastErr = e;
-            const again = isTransient(e) || neverSent(e) || (opts.repeatable !== false && connectionLost(e));
+            const again = mayHaveActed(e) ? opts.repeatable !== false : isTransient(e) || neverSent(e);
             if (!again || i === opts.attempts - 1)
                 throw e;
             const wait = Math.min(opts.maxMs, opts.baseMs * 2 ** i);
@@ -41617,9 +41622,15 @@ function neverSent(e) {
     return (NEVER_SENT.has(codeOf(e)) || syscall === 'connect' || syscall === 'getaddrinfo' || Array.isArray(errors) ||
         /^tunneling socket could not be established|before secure TLS connection was established/.test(message ?? ''));
 }
-/** The connection broke or timed out with the request out: the server may have acted on it. */
-function connectionLost(e) {
-    return LOST.has(codeOf(e)) || (e instanceof Error && e.message.startsWith(exports.TIMEOUT_PREFIX));
+/**
+ * The request went out and no answer came: the connection broke or timed out, or the gateway says so of the service
+ * behind it (504). The server may have acted on it, and may still be acting.
+ */
+function mayHaveActed(e) {
+    if (neverSent(e))
+        return false;
+    return ((e instanceof errors_1.HttpError && e.status === 504) ||
+        LOST.has(codeOf(e)) || (e instanceof Error && e.message.startsWith(exports.TIMEOUT_PREFIX)));
 }
 
 
