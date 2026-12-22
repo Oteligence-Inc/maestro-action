@@ -61,6 +61,54 @@ describe('withRetry', () => {
   });
 });
 
+describe('withRetry on a connection that failed', () => {
+  const failing = (e: unknown, repeatable?: boolean) => {
+    let calls = 0;
+    const done = withRetry(
+      async () => {
+        calls++;
+        if (calls < 3) throw e;
+        return 'ok';
+      },
+      { attempts: 3, baseMs: 1, maxMs: 1, sleep: noSleep, repeatable },
+    );
+    return done.then(() => calls, () => calls);
+  };
+  const coded = (code: string) => Object.assign(new Error(code), { code });
+
+  it.each(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'EHOSTUNREACH', 'ENETUNREACH'])(
+    'sends again after %s, which reached no server, whatever the request',
+    async (code) => {
+      expect(await failing(coded(code))).toBe(3);
+      expect(await failing(coded(code), false)).toBe(3);
+    },
+  );
+
+  it.each([
+    ['ECONNRESET', coded('ECONNRESET')],
+    ['ETIMEDOUT', coded('ETIMEDOUT')],
+    ['EPIPE', coded('EPIPE')],
+    ['ECONNABORTED', coded('ECONNABORTED')],
+    ["the client's own timeout", new Error('Request timeout: /api/x')],
+  ])('after %s sends again only what may be sent twice', async (_name, e) => {
+    expect(await failing(e)).toBe(3);
+    expect(await failing(e, false)).toBe(1);
+  });
+
+  it.each([
+    ['timed out while connecting', Object.assign(new Error('connect ETIMEDOUT 10.0.0.1:443'), { code: 'ETIMEDOUT', syscall: 'connect' })],
+    ['failed on every address', Object.assign(new Error(''), { code: 'ETIMEDOUT', errors: [coded('ETIMEDOUT'), coded('ECONNREFUSED')] })],
+    ['got no tunnel from the proxy', Object.assign(new Error('tunneling socket could not be established, cause=refused'), { code: 'ECONNRESET' })],
+    ['broke before TLS was up', Object.assign(new Error('Client network socket disconnected before secure TLS connection was established'), { code: 'ECONNRESET' })],
+  ])('sends any request again when the connection %s', async (_name, e) => {
+    expect(await failing(e, false)).toBe(3);
+  });
+
+  it('never sends again for a certificate that is not trusted', async () => {
+    expect(await failing(coded('DEPTH_ZERO_SELF_SIGNED_CERT'))).toBe(1);
+  });
+});
+
 describe('isTransient', () => {
   it('classifies 5xx/429/408 as transient and 4xx as not', () => {
     expect(isTransient(new HttpError(500, '/'))).toBe(true);

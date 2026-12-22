@@ -19,19 +19,27 @@ export async function auth(api: MaestroApi, inputs: Inputs): Promise<Session> {
   if (res.statusCode === 403 && refusal) {
     throw new UserError(`Maestro refused this API key: ${refusal}.`);
   }
+  // A key whose owner's account is gone is refused with its own reason; any other 401 is the key itself.
+  if (res.statusCode === 401 && res.body?.code === 'key_owner_gone' && refusal) {
+    throw new UserError(`${refusal} Then update the MAESTRO_API_KEY GitHub Secret.`);
+  }
   if (res.statusCode === 401 || res.statusCode === 403) {
-    throw new UserError(
-      'Maestro API key is invalid or has been revoked. Create a new key in the project settings and update the MAESTRO_API_KEY GitHub Secret.',
-    );
+    throw new UserError(`Maestro API key is invalid or has been revoked. ${NEW_KEY}`);
   }
   expectOk(res, '/api/auth/cli/token');
   const token = res.body?.token;
   if (!token) throw new UserError('Auth succeeded but no session token was returned by Maestro.');
   api.setToken(token);
+  // The session outlives most runs, not all: two long waits can pass its hour.
+  api.renewWith(() => auth(api, inputs));
   core.setSecret(token); // the JWT is also a credential — mask it
   core.info(`Authenticated with Maestro${scopeClause(res.body)}.`);
   return { token };
 }
+
+const NEW_KEY =
+  "Create a new key on the CI/CD step of the project's instrumentation, or under Manage Account > API Keys, and " +
+  'update the MAESTRO_API_KEY GitHub Secret.';
 
 interface ExchangeResponse {
   token?: string;

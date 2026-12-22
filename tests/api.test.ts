@@ -1,3 +1,6 @@
+import * as http from 'http';
+import { AddressInfo } from 'net';
+import { HttpClient } from '@actions/http-client';
 import nock from 'nock';
 jest.mock('@actions/core');
 import { MaestroApi, requireHttps } from '../src/api';
@@ -89,5 +92,110 @@ it("names itself and nothing of the workflow's run", async () => {
   } finally {
     if (before === undefined) delete process.env.ACTIONS_ORCHESTRATION_ID;
     else process.env.ACTIONS_ORCHESTRATION_ID = before;
+  }
+});
+
+describe('a connection that breaks', () => {
+  const BASE = 'https://api.oteligence.com';
+  const reset = Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' });
+  afterEach(() => nock.cleanAll());
+
+  it('repeats a GET, and never a POST the server may have acted on', async () => {
+    nock(BASE).get('/a').replyWithError(reset);
+    nock(BASE).get('/a').reply(200, { ok: true });
+    expect((await new MaestroApi(BASE).get('/a')).body).toEqual({ ok: true });
+
+    nock(BASE).post('/a').replyWithError(reset);
+    const again = nock(BASE).post('/a').reply(200, {});
+    await expect(new MaestroApi(BASE).post('/a', {})).rejects.toThrow('socket hang up');
+    expect(again.isDone()).toBe(false);
+  });
+});
+
+describe('an answer that is cut off', () => {
+  /** A server that answers part of a body and drops the connection for the first `cuts` requests. */
+  async function withServer(cuts: number, run: (base: string, seen: string[]) => Promise<void>): Promise<void> {
+    const seen: string[] = [];
+    const server = http.createServer((req, res) => {
+      seen.push(req.method ?? '');
+      if (seen.length > cuts) return void res.end('{"ok":true}');
+      res.writeHead(200, { 'content-length': '100' });
+      res.write('{"ok"');
+      setTimeout(() => res.destroy(), 20);
+    });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    nock.enableNetConnect('127.0.0.1');
+    try {
+      await run(`http://127.0.0.1:${(server.address() as AddressInfo).port}`, seen);
+    } finally {
+      nock.disableNetConnect();
+      await new Promise((r) => server.close(r));
+    }
+  }
+
+  it('is asked for again, where the library would wait for its end for ever', async () => {
+    await withServer(1, async (base, seen) => {
+      expect((await new MaestroApi(base).get('/a')).body).toEqual({ ok: true });
+      expect(seen).toEqual(['GET', 'GET']);
+    });
+  });
+
+  it('fails a POST, which the server has acted on', async () => {
+    await withServer(9, async (base, seen) => {
+      await expect(new MaestroApi(base).post('/a', {})).rejects.toMatchObject({ code: 'ECONNRESET' });
+      expect(seen).toEqual(['POST']);
+    });
+  });
+});
+
+describe('a session that expires', () => {
+  const BASE = 'https://api.oteligence.com';
+  const asked = (token: string, status: number) =>
+    nock(BASE, { reqheaders: { authorization: `Bearer ${token}` } }).post('/a').reply(status, { status });
+
+  it('is renewed once, and the call it refused is sent again', async () => {
+    const api = new MaestroApi(BASE);
+    api.setToken('old');
+    const renew = jest.fn(async () => api.setToken('new'));
+    api.renewWith(renew);
+    asked('old', 401);
+    asked('new', 200);
+    expect((await api.post('/a', {})).statusCode).toBe(200);
+    asked('new', 401);
+    asked('new', 401);
+    expect((await api.post('/a', {})).statusCode).toBe(401);
+    expect(renew).toHaveBeenCalledTimes(2);
+  });
+
+  it('a renewal that is itself refused is its own answer, never renewed', async () => {
+    const api = new MaestroApi(BASE);
+    api.setToken('old');
+    let calls = 0;
+    api.renewWith(async () => {
+      calls++;
+      asked('old', 401);
+      expect((await api.post('/a', {})).statusCode).toBe(401);
+      throw new UserError('revoked');
+    });
+    asked('old', 401);
+    await expect(api.post('/a', {})).rejects.toThrow('revoked');
+    expect(calls).toBe(1);
+  });
+});
+
+it('a storage timeout never prints the signed URL', async () => {
+  const api = new MaestroApi('https://api.oteligence.com');
+  const url = `https://bucket.s3.amazonaws.com/b/k?${SIGNED}`;
+  const timeout = new Error(`Request timeout: /b/k?${SIGNED}`);
+  const put = jest.spyOn(HttpClient.prototype, 'request').mockRejectedValue(timeout);
+  const get = jest.spyOn(HttpClient.prototype, 'get').mockRejectedValue(timeout);
+  const noWait = jest.spyOn(global, 'setTimeout').mockImplementation(((f: () => void) => void f()) as never);
+  try {
+    for (const call of [() => api.putBytes(url, Buffer.from('jar')), () => api.getSignedBytes(url)]) {
+      expect(((await rejection(call)) as Error).message).toBe('Request timeout: Maestro storage did not answer');
+    }
+    expect([put.mock.calls.length, get.mock.calls.length]).toEqual([3, 3]);
+  } finally {
+    [put, get, noWait].forEach((m) => m.mockRestore());
   }
 });

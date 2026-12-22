@@ -1,7 +1,9 @@
 import { Readable } from 'stream';
 import { HttpError, KeyScopeError, ReaderKeyError, SubscriptionInactiveError, UserError } from './util/errors';
-import { httpClient } from './util/http';
-import { withRetry } from './util/retry';
+import { httpClient, readBytes, readText } from './util/http';
+import { DEFAULT_RETRY, TIMEOUT_PREFIX, withRetry } from './util/retry';
+
+const STATUS_IDLE_MS = 30_000;
 
 export interface ApiResponse<T = any> {
   statusCode: number;
@@ -11,8 +13,10 @@ export interface ApiResponse<T = any> {
 /**
  * Thin HTTP client for the Maestro API. Sends only `Authorization: Bearer <jwt>` —
  * the gateway injects the signed X-Context-Envelope downstream; the Action never
- * builds it. Transient failures (5xx / 429 / 408) retry with backoff; 4xx returns
- * normally so callers can branch on 404 / 409. Response bodies are never logged.
+ * builds it. Transient failures (5xx / 429 / 408) retry with backoff, as does a connection
+ * that failed, for a POST only when it was never made; 4xx returns normally so callers can
+ * branch on 404 / 409. A 401 renews the session once and sends the call again. Response bodies
+ * are never logged.
  */
 export class MaestroApi {
   private readonly client = httpClient('maestro-action/0.1', { allowRetries: false });
@@ -21,7 +25,10 @@ export class MaestroApi {
     allowRetries: false,
     allowRedirects: false,
   });
+  // A status read that hangs must not hold the wait past its limit.
+  private readonly statusClient = httpClient('maestro-action/0.1', { allowRetries: false, socketTimeout: STATUS_IDLE_MS });
   private token: string | null = null;
+  private renew: (() => Promise<unknown>) | null = null;
 
   constructor(private readonly baseUrl: string) {}
 
@@ -29,8 +36,17 @@ export class MaestroApi {
     this.token = token;
   }
 
+  /** How a session that has expired is replaced. */
+  renewWith(renew: () => Promise<unknown>): void {
+    this.renew = renew;
+  }
+
   get<T = any>(path: string): Promise<ApiResponse<T>> {
     return this.send<T>('GET', path);
+  }
+  /** One read with no retry of its own, for a caller that asks again itself. */
+  getOnce<T = any>(path: string): Promise<ApiResponse<T>> {
+    return this.renewing(() => this.exchange<T>('GET', path, undefined, true));
   }
   post<T = any>(path: string, body: unknown): Promise<ApiResponse<T>> {
     return this.send<T>('POST', path, body);
@@ -46,9 +62,9 @@ export class MaestroApi {
       const res = await this.uploadClient.request('PUT', presignedUrl, Readable.from(bytes), {
         'Content-Type': 'application/octet-stream',
         'Content-Length': String(bytes.length),
-      });
+      }).catch(namedFailure);
       const status = res.message.statusCode ?? 0;
-      await res.readBody(); // drain
+      await readBytes(res); // drain
       if (status >= 300 && status < 400) {
         throw new UserError(
           `Maestro storage answered the upload with a redirect (HTTP ${status}); the Action does not follow one.`,
@@ -65,31 +81,44 @@ export class MaestroApi {
   async getSignedBytes(signedUrl: string): Promise<Buffer> {
     requireHttps(signedUrl);
     return withRetry(async () => {
-      const res = await this.client.get(signedUrl).catch(namedDowngrade);
+      const res = await this.client.get(signedUrl).catch(namedFailure);
       const status = res.message.statusCode ?? 0;
-      const chunks: Buffer[] = [];
-      await new Promise<void>((resolve, reject) => {
-        res.message.on('data', (c: Buffer) => chunks.push(Buffer.from(c)));
-        res.message.on('end', () => resolve());
-        res.message.on('error', reject);
-      });
+      const bytes = await readBytes(res);
       if (status >= 400) throw new HttpError(status, '<signed-url>');
-      return Buffer.concat(chunks);
+      return bytes;
     });
   }
 
   private send<T>(method: string, path: string, body?: unknown): Promise<ApiResponse<T>> {
-    return withRetry(async () => {
-      const data = body != null ? JSON.stringify(body) : '';
-      const res = await this.client.request(method, this.url(path), data, this.headers(body != null));
-      const status = res.message.statusCode ?? 0;
-      const text = await res.readBody();
-      if (status >= 500 || status === 429 || status === 408) {
-        // transient → withRetry retries
-        throw new HttpError(status, path, safeMessage(text));
-      }
-      return { statusCode: status, body: parse<T>(text) };
-    });
+    return this.renewing(() =>
+      withRetry(() => this.exchange<T>(method, path, body), { ...DEFAULT_RETRY, repeatable: method !== 'POST' }));
+  }
+
+  /** Sends a call, and once more under a new session when the one it carried has expired. */
+  private async renewing<T>(call: () => Promise<ApiResponse<T>>): Promise<ApiResponse<T>> {
+    const res = await call();
+    const renew = this.renew;
+    if (res.statusCode !== 401 || !renew) return res;
+    this.renew = null; // a 401 on the renewal itself is its answer
+    try {
+      await renew();
+    } finally {
+      this.renew = renew;
+    }
+    return call();
+  }
+
+  /** One request and its answer; a transient status throws, for the caller to retry. */
+  private async exchange<T>(method: string, path: string, body?: unknown, status = false): Promise<ApiResponse<T>> {
+    const data = body != null ? JSON.stringify(body) : '';
+    const client = status ? this.statusClient : this.client;
+    const res = await client.request(method, this.url(path), data, this.headers(body != null));
+    const code = res.message.statusCode ?? 0;
+    const text = await readText(res, status ? STATUS_IDLE_MS : undefined);
+    if (code >= 500 || code === 429 || code === 408) {
+      throw new HttpError(code, path, safeMessage(text));
+    }
+    return { statusCode: code, body: parse<T>(text) };
   }
 
   private url(path: string): string {
@@ -198,8 +227,14 @@ export function requireHttps(signedUrl: string): void {
   }
 }
 
-/** http-client refuses a redirect from https to http with advice the Action cannot follow; say what happened. */
-function namedDowngrade(err: unknown): never {
+/**
+ * A storage failure in words fit for the log. http-client refuses a redirect from https to http with advice the Action
+ * cannot follow, and its timeout names the whole path, whose query is the credential.
+ */
+function namedFailure(err: unknown): never {
+  if (err instanceof Error && err.message.startsWith(TIMEOUT_PREFIX)) {
+    throw new Error(`${TIMEOUT_PREFIX}Maestro storage did not answer`);
+  }
   if (err instanceof Error && /Redirect from HTTPS to HTTP/.test(err.message)) {
     throw new UserError('Maestro storage redirected the Action from https to http; it follows https only.');
   }

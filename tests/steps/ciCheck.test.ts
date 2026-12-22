@@ -78,6 +78,9 @@ afterEach(() => {
   jest.clearAllMocks();
 });
 
+const listed = (root: string): string[] => trackedFiles(root) as string[];
+const repoless = (): string => fs.mkdtempSync(path.join(os.tmpdir(), 'not-git-'));
+
 describe('fetchRules', () => {
   it('asks for one service, naming every version this Action reads', async () => {
     nock(BASE).get(RULES).query({ service: 'orders', versions: '1,2,3,4' }).reply(200, served('WARN', { baseline: ['x'] }));
@@ -145,7 +148,7 @@ describe('which files are read', () => {
     );
     fs.symlinkSync(path.join(root, 'deploy/values.yaml'), path.join(root, 'deploy/link.yaml'));
     execFileSync('git', ['-C', root, 'add', 'deploy/link.yaml']);
-    const files = trackedFiles(root)!;
+    const files = listed(root);
     expect(files).toContain('deploy/link.yaml');
     const read = scan(root, files);
     expect(read.read).toBe(1);
@@ -154,7 +157,7 @@ describe('which files are read', () => {
 
   it('names a file too large to read, and reads the rest', () => {
     const root = repo({ 'big.env': 'A=1\n'.repeat(300_000), 'small.env': 'DEBUG=true\n' });
-    const read = scan(root, trackedFiles(root)!);
+    const read = scan(root, listed(root));
     expect(read.problems).toEqual([{ path: 'big.env', line: 1, reason: expect.stringContaining('larger than') }]);
     expect(read.settings.map((s) => s.name)).toEqual(['debug']);
   });
@@ -190,19 +193,55 @@ describe('which files are read', () => {
 
   it('names a file holding a NUL byte, and reads the rest', () => {
     const root = repo({ 'bin.env': 'DEBUG=true\u0000\n', 'ok.env': 'DEBUG=true\n' });
-    const read = scan(root, trackedFiles(root)!);
+    const read = scan(root, listed(root));
     expect(read.problems).toEqual([{ path: 'bin.env', line: 1, reason: 'holds a NUL byte, not read' }]);
     expect(read.settings.map((s) => s.path)).toEqual(['ok.env']);
   });
 
   it('reads a file a mapping names where a check without one does not look', () => {
     const root = repo({ 'build/helm/values.yaml': 'env:\n  LOGGING_LEVEL_ROOT: DEBUG\n' });
-    expect(scan(root, trackedFiles(root)!).read).toBe(0);
-    expect(scan(root, trackedFiles(root)!, true).read).toBe(1);
+    expect(scan(root, listed(root)).read).toBe(0);
+    expect(scan(root, listed(root), true).read).toBe(1);
   });
 
-  it('reports a workspace that is not a git checkout as no files', () => {
-    expect(trackedFiles(fs.mkdtempSync(path.join(os.tmpdir(), 'not-git-')))).toBeNull();
+  it('says a workspace is not a git checkout, and what to do', () => {
+    expect(trackedFiles(repoless())).toEqual({
+      why: 'the workspace is not a git checkout', fix: 'check out the repository before this step',
+    });
+  });
+
+  it("reads a checkout that belongs to another user, as a container job's does", () => {
+    const root = repo({ 'ok.env': 'DEBUG=true\n' });
+    // A CI runner's own git settings may call every directory safe.
+    const before = { ...process.env };
+    Object.assign(process.env, {
+      GIT_TEST_ASSUME_DIFFERENT_OWNER: '1', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: os.devNull,
+    });
+    try {
+      expect(() => execFileSync('git', ['-C', root, 'ls-files'], { stdio: 'pipe', env: process.env })).toThrow(/dubious ownership/);
+      expect(trackedFiles(root)).toEqual(['ok.env']);
+    } finally {
+      for (const name of ['GIT_TEST_ASSUME_DIFFERENT_OWNER', 'GIT_CONFIG_NOSYSTEM', 'GIT_CONFIG_GLOBAL']) {
+        if (before[name] === undefined) delete process.env[name];
+        else process.env[name] = before[name];
+      }
+    }
+  });
+
+  it("passes on git's own reason for a checkout it cannot read", () => {
+    const root = repo({ 'ok.env': 'DEBUG=true\n' });
+    fs.writeFileSync(path.join(root, '.git', 'index'), 'broken');
+    expect(trackedFiles(root)).toMatchObject({ why: expect.stringMatching(/could not list .*\(fatal: .*index file/) });
+  });
+
+  it('says git is missing, though the checkout then has no .git either', () => {
+    const before = process.env.PATH;
+    process.env.PATH = fs.mkdtempSync(path.join(os.tmpdir(), 'no-git-'));
+    try {
+      expect(trackedFiles(repoless())).toMatchObject({ why: 'git is not installed', fix: expect.stringContaining('container') });
+    } finally {
+      process.env.PATH = before;
+    }
   });
 
   it.each([
@@ -229,7 +268,7 @@ describe('findings', () => {
     const root = repo({
       'v.yaml': 'otel:\n  instrumentation:\n    jdbc:\n      statement-sanitizer:\n        enabled: false\n',
     });
-    const found = findingsOf(ruleSet('WARN'), scan(root, trackedFiles(root)!).settings);
+    const found = findingsOf(ruleSet('WARN'), scan(root, listed(root)).settings);
     expect(found).toEqual([
       {
         rule: 'SQL_SANITIZER_OFF',
@@ -243,13 +282,13 @@ describe('findings', () => {
 
   it('orders findings by code unit, as the CLI does', () => {
     const root = repo({ 'a.env': 'LOGGING_LEVEL_ROOT=TRACE\n', 'Z.env': 'LOGGING_LEVEL_ROOT=TRACE\n' });
-    const found = findingsOf(ruleSet('WARN'), scan(root, trackedFiles(root)!).settings);
+    const found = findingsOf(ruleSet('WARN'), scan(root, listed(root)).settings);
     expect(found.map((f) => f.path)).toEqual(['Z.env', 'a.env']);
   });
 
   it('keeps two settings on one line apart', () => {
     const root = repo({ 'Dockerfile': 'ENV LOGGING_LEVEL_A=DEBUG LOGGING_LEVEL_B=TRACE\n' });
-    const found = findingsOf(ruleSet('WARN'), scan(root, trackedFiles(root)!).settings);
+    const found = findingsOf(ruleSet('WARN'), scan(root, listed(root)).settings);
     expect(found.map((f) => f.name)).toEqual(['logging.level.a', 'logging.level.b']);
   });
 
@@ -523,7 +562,7 @@ describe('logPolicyCheck', () => {
   });
 });
 
-const readOf = (root: string) => readMapping(root, trackedFiles(root)!);
+const readOf = (root: string) => readMapping(root, listed(root));
 
 describe('the mapping file', () => {
   it('is absent when the repository has none', () => {
@@ -615,7 +654,9 @@ describe('the mapping file', () => {
   });
 
   it('reads no mapping outside a git checkout', () => {
-    expect(readRepo(fs.mkdtempSync(path.join(os.tmpdir(), 'not-git-')))).toEqual({ files: null, mapping: null });
+    expect(readRepo(repoless())).toEqual({
+      files: null, unlisted: expect.objectContaining({ why: 'the workspace is not a git checkout' }), mapping: null,
+    });
   });
 
   it('assigns files by glob to a service and environment, and leaves the rest out', () => {

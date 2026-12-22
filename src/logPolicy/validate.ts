@@ -52,7 +52,7 @@ export function dockerRunner(docker: string, env: NodeJS.ProcessEnv): Runner {
 
 /** The variables the docker client reads; nothing else of the runner's environment reaches it. */
 const DOCKER_KEYS = ['HOME', 'USER', 'TMPDIR', 'XDG_RUNTIME_DIR', 'DOCKER_HOST', 'DOCKER_CONFIG', 'DOCKER_CONTEXT',
-  'DOCKER_CERT_PATH', 'DOCKER_TLS_VERIFY', 'SYSTEMROOT'];
+  'DOCKER_CERT_PATH', 'DOCKER_TLS_VERIFY', 'SYSTEMROOT', 'USERPROFILE', 'PROGRAMDATA', 'TEMP', 'TMP'];
 
 /**
  * The first regular, executable docker on a PATH that is not inside the workspace, and the environment it runs with:
@@ -60,9 +60,12 @@ const DOCKER_KEYS = ['HOME', 'USER', 'TMPDIR', 'XDG_RUNTIME_DIR', 'DOCKER_HOST',
  * and the docker client's own variables. Null when there is none.
  */
 export function findDocker(workspace: string, pathList = process.env.PATH ?? ''): { docker: string; env: NodeJS.ProcessEnv } | null {
+  // Windows gives one folder several spellings: letter case, and 8.3 short names.
+  const windows = process.platform === 'win32';
+  const real = (p: string): string => (windows ? fs.realpathSync.native(p).toLowerCase() : fs.realpathSync(p));
   const root = (() => {
     try {
-      return fs.realpathSync(workspace);
+      return real(workspace);
     } catch {
       return null;
     }
@@ -71,20 +74,20 @@ export function findDocker(workspace: string, pathList = process.env.PATH ?? '')
   const dirs = pathList.split(path.delimiter).filter((dir) => {
     if (!dir || !path.isAbsolute(dir)) return false;
     try {
-      return !inside(fs.realpathSync(dir));
+      return !inside(real(dir));
     } catch {
       return true;
     }
   });
   for (const dir of dirs) {
-    const candidate = path.join(dir, process.platform === 'win32' ? 'docker.exe' : 'docker');
+    const candidate = path.join(dir, windows ? 'docker.exe' : 'docker');
     try {
-      const real = fs.realpathSync(candidate);
-      if (inside(real) || !fs.statSync(real).isFile()) continue;
-      fs.accessSync(real, fs.constants.X_OK);
+      const docker = real(candidate);
+      if (inside(docker) || !fs.statSync(docker).isFile()) continue;
+      fs.accessSync(docker, fs.constants.X_OK);
       const env: NodeJS.ProcessEnv = { PATH: dirs.join(path.delimiter) };
       for (const k of DOCKER_KEYS) if (process.env[k] !== undefined) env[k] = process.env[k];
-      return { docker: real, env };
+      return { docker, env };
     } catch {
       continue;
     }

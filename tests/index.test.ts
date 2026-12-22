@@ -17,7 +17,7 @@ jest.mock('../src/steps/reportDeploy');
 jest.mock('../src/steps/driftIssue');
 import * as core from '@actions/core';
 import * as crypto from 'crypto';
-import { run } from '../src/index';
+import { finishing, run } from '../src/index';
 import { reportDeployRun } from '../src/steps/reportDeployRun';
 import { pollJob } from '../src/steps/poll';
 import { SubscriptionInactiveError, UserError } from '../src/util/errors';
@@ -378,4 +378,21 @@ describe('the CI run records the post step relies on', () => {
     expect(reports()).toEqual([['proj_1', 'completed', 'success']]);
     expect(core.setFailed).not.toHaveBeenCalled();
   });
+});
+
+it('fails the step when node ends before it does, and only then', async () => {
+  const on = jest.spyOn(process, 'on').mockReturnThis();
+  const failed = core.setFailed as jest.Mock;
+  failed.mockClear();
+  try {
+    void finishing(() => new Promise(() => undefined));
+    await finishing(async () => undefined);
+    const [stuck, finished] = on.mock.calls.map(([, listener]) => listener as () => void);
+    finished();
+    expect(failed).not.toHaveBeenCalled();
+    stuck();
+    expect(failed).toHaveBeenCalledWith(expect.stringContaining('stopped before it finished'));
+  } finally {
+    on.mockRestore();
+  }
 });
