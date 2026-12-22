@@ -53,8 +53,8 @@ jobs:
     name: Known vulnerabilities
     runs-on: ubuntu-latest
     env:
-      GRYPE_VERSION: 0.122.1
-      GRYPE_SHA256: f1ba7e2917ee1395618de20a98da0aa7c0fb1788927797651047c50502a37538
+      GRYPE_VERSION: 0.124.0
+      GRYPE_SHA256: eac3d7bfde660dcf286c32da3e470e1dd957fe5fe31bf4b32967587b35fb28fe
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
