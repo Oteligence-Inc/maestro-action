@@ -1,0 +1,121 @@
+name: PR description
+
+# Fails a pull request whose description holds no filled verification block, by the rule the local PR gate applies
+# (platform-overview/setup/pre-pr-checklist.sh), for pull requests opened where that gate does not run: /ship, the
+# GitHub site, another editor. Every repository's copy is byte-identical to platform-overview/setup/pr-description.yml.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  pr-description:
+    name: PR description
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read the description
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, sys, time, urllib.request
+
+          LABELS = ("Suite", "Failure-first", "Precondition", "Control", "Mutation", "Panel", "Scope of each check", "Not verified")
+          # Repositories whose work lands on another branch and reaches main only by a promotion.
+          WORK_BASE = {"oteligence-frontend": "development", **dict.fromkeys(
+              ("context-service", "oteligence-auth", "licensing-service", "job-manager", "job-processor", "file-service",
+               "discrete-job-functions", "platform-cli"), "dev")}
+          SPACE = "[ \\t\\r\\f\\v]"
+          BULLET = re.compile(rf"^{SPACE}*[-*]{SPACE}+")
+          INDENTED = re.compile(rf"^{SPACE}{SPACE}+[-*]{SPACE}+[^ \t\r\f\v]")
+          TOP = re.compile(rf"^[-*]{SPACE}+[^ \t\r\f\v]")
+          TOP_LABEL = re.compile(rf"^[-*]{SPACE}+[*`]*(?:{'|'.join(LABELS)})[*`]*:")
+          BARE_END = re.compile(rf":[*`]*{SPACE}*$")
+          LEAD = rf"(?:^|[\"']){SPACE}*[-*]?{SPACE}*\*{{0,2}}`?"
+
+
+          def joined(body):
+              """The body's lines, plus one line per label answered only by the first bullet below it."""
+              out, held, held_bullet = [], "", False
+              for line in body.replace("\r\n", "\n").split("\n"):
+                  if held:
+                      if INDENTED.match(line) or (not held_bullet and TOP.match(line) and not TOP_LABEL.match(line)):
+                          held += " " + BULLET.sub("", line)
+                          out.append(line)
+                          continue
+                      out.append(held)
+                      held = ""
+                  if BARE_END.search(line):
+                      held, held_bullet = line, bool(BULLET.match(line))
+                      continue
+                  out.append(line)
+              return out + ([held] if held else [])
+
+
+          def missing(body):
+              lines = joined(body)
+              return [k for k in LABELS
+                      if not any(re.search(rf"{LEAD}{k}`?:.*[^ \t\r\f\v*\"'`]", line) for line in lines)]
+
+
+          def docs_only(repo, paths):
+              html = "" if repo in ("devstack", "oteligence-frontend") else "|html"
+              return bool(paths) and all(re.search(rf"\.(md|txt{html})$|^docs/", p) for p in paths)
+
+
+          def api(path):
+              request = urllib.request.Request(os.environ.get("GITHUB_API_URL", "https://api.github.com") + path, headers={
+                  "Authorization": "Bearer " + os.environ["GH_TOKEN"], "Accept": "application/vnd.github+json"})
+              for attempt in range(3):
+                  try:
+                      with urllib.request.urlopen(request, timeout=30) as answer:
+                          return json.load(answer)
+                  except OSError as error:
+                      if attempt == 2:
+                          sys.exit(f"::error::GitHub did not answer for {path}: {error}. Re-run this job.")
+                      time.sleep(float(os.environ.get("RETRY_SECONDS", "5")))
+
+
+          def verdict():
+              """The reason to refuse, or None. Reads the description as it is now, so a re-run after an edit passes."""
+              full, number = os.environ["REPO"], os.environ["NUMBER"]
+              repo = full.split("/")[-1]
+              pr = api(f"/repos/{full}/pulls/{number}")
+              base, head = pr["base"]["ref"], pr["head"]["ref"]
+              if base == "main" and repo in WORK_BASE:
+                  if head.startswith("promote/") and (pr["head"]["repo"] or {}).get("full_name") == full:
+                      return None  # a promotion carries work whose own pull requests held the block
+                  return (f"This pull request targets main, which takes only promotions here (a promote/ branch of this repository). "
+                          f"Change its base to {WORK_BASE[repo]}, then close and reopen it: a new base starts none of that branch's checks.")
+              body = pr.get("body") or ""
+              left = missing(body)
+              if not left:
+                  return None
+              if any(re.search(rf"{LEAD}Verification`?:.*N/A.*docs-only", line) for line in body.splitlines()):
+                  paths, page = [], 1
+                  while True:
+                      files = api(f"/repos/{full}/pulls/{number}/files?per_page=100&page={page}")
+                      paths += [f["filename"] for f in files]
+                      if len(files) < 100:
+                          break
+                      page += 1
+                  if docs_only(repo, paths):
+                      return None
+                  return "The description says docs-only, and this pull request changes files that are not docs. Fill in the eight labels."
+              return ("The description needs a `## Verification` section with every label answered. Missing or empty: " + ", ".join(left) +
+                      ". Edit the description and this check runs again by itself. (With --web or --editor the local gate cannot "
+                      "read the description, so it does not ask. Docs only: one line, `Verification: N/A, docs-only, rides <what>`.)")
+
+
+          if __name__ == "__main__":
+              reason = verdict()
+              if reason:
+                  sys.exit("::error::" + reason)
+              print("The description is complete.")
+          PY
