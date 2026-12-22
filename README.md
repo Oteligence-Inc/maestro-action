@@ -624,7 +624,7 @@ npm run build       # ncc bundles -> dist/index.js and dist/post/index.js (commi
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| `.github/workflows/ci.yml` | push / PR | typecheck + test + build, and **fails if committed `dist/` is stale** |
+| `.github/workflows/ci.yml` | push / PR | typecheck + test + build, and **fails if committed `dist/` is stale**; scans `package-lock.json` for known vulnerabilities, listing every one with a fixed version and failing on a Critical one |
 | `.github/workflows/gitleaks.yml` | PR / push to `main` | secret scan (`Gitleaks CI Scan`, a required check) with the gitleaks binary, pinned by SHA-256: the paid gitleaks-action needs the org licence secret, which a public repository does not receive |
 | `.github/workflows/pr-description.yml` | PR | the description must answer eight questions about how the change was tested (`PR description`, a required check); the check names any it is missing |
 | `.github/workflows/e2e.yml` | manual / nightly | runs the Action via `uses: ./` against hosted dev (project `maestro-action-e2e`, fixture `fixtures/order-service-1.0.0.jar`) and asserts outputs/artifacts |
