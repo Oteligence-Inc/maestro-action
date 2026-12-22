@@ -48,8 +48,9 @@ export class MaestroApi {
   getOnce<T = any>(path: string): Promise<ApiResponse<T>> {
     return this.renewing(() => this.exchange<T>('GET', path, undefined, true));
   }
-  post<T = any>(path: string, body: unknown): Promise<ApiResponse<T>> {
-    return this.send<T>('POST', path, body);
+  /** @param repeatable whether doing it twice does no harm, so it is sent again when no answer came */
+  post<T = any>(path: string, body: unknown, repeatable = false): Promise<ApiResponse<T>> {
+    return this.send<T>('POST', path, body, repeatable);
   }
   put<T = any>(path: string, body: unknown): Promise<ApiResponse<T>> {
     return this.send<T>('PUT', path, body);
@@ -89,9 +90,9 @@ export class MaestroApi {
     });
   }
 
-  private send<T>(method: string, path: string, body?: unknown): Promise<ApiResponse<T>> {
+  private send<T>(method: string, path: string, body?: unknown, repeatable = true): Promise<ApiResponse<T>> {
     return this.renewing(() =>
-      withRetry(() => this.exchange<T>(method, path, body), { ...DEFAULT_RETRY, repeatable: method !== 'POST' }));
+      withRetry(() => this.exchange<T>(method, path, body), { ...DEFAULT_RETRY, repeatable }));
   }
 
   /** Sends a call, and once more under a new session when the one it carried has expired. */

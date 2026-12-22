@@ -110,6 +110,19 @@ describe('a connection that breaks', () => {
     await expect(new MaestroApi(BASE).post('/a', {})).rejects.toThrow('socket hang up');
     expect(again.isDone()).toBe(false);
   });
+
+  it('repeats a POST whose answer never reached the gateway only when doing it twice does no harm', async () => {
+    const message = 'Job Manager stopped before it answered. It may still finish: check before you try again.';
+    nock(BASE).post('/a').reply(504, { message });
+    const again = nock(BASE).post('/a').reply(200, { ok: true });
+    await expect(new MaestroApi(BASE).post('/a', {})).rejects.toMatchObject({ status: 504, serverMessage: message });
+    expect(again.isDone()).toBe(false);
+
+    nock.cleanAll();
+    nock(BASE).post('/a').reply(504, { message });
+    nock(BASE).post('/a').reply(200, { ok: true });
+    expect((await new MaestroApi(BASE).post('/a', {}, true)).body).toEqual({ ok: true });
+  });
 });
 
 describe('an answer that is cut off', () => {

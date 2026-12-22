@@ -35689,8 +35689,9 @@ class MaestroApi {
     getOnce(path) {
         return this.renewing(() => this.exchange('GET', path, undefined, true));
     }
-    post(path, body) {
-        return this.send('POST', path, body);
+    /** @param repeatable whether doing it twice does no harm, so it is sent again when no answer came */
+    post(path, body, repeatable = false) {
+        return this.send('POST', path, body, repeatable);
     }
     put(path, body) {
         return this.send('PUT', path, body);
@@ -35726,8 +35727,8 @@ class MaestroApi {
             return bytes;
         });
     }
-    send(method, path, body) {
-        return this.renewing(() => (0, retry_1.withRetry)(() => this.exchange(method, path, body), { ...retry_1.DEFAULT_RETRY, repeatable: method !== 'POST' }));
+    send(method, path, body, repeatable = true) {
+        return this.renewing(() => (0, retry_1.withRetry)(() => this.exchange(method, path, body), { ...retry_1.DEFAULT_RETRY, repeatable }));
     }
     /** Sends a call, and once more under a new session when the one it carried has expired. */
     async renewing(call) {
@@ -38344,7 +38345,7 @@ const errors_1 = __nccwpck_require__(17);
 async function auth(api, inputs) {
     api.setToken(inputs.apiKey); // the cli/token endpoint authenticates the ak_ key as Bearer
     const query = inputs.orgId ? `?orgId=${encodeURIComponent(inputs.orgId)}` : '';
-    const res = await api.post(`/api/auth/cli/token${query}`, {});
+    const res = await api.post(`/api/auth/cli/token${query}`, {}, true);
     const refusal = typeof res.body?.message === 'string' ? res.body.message : '';
     if (res.body?.code === 'org_required') {
         throw new errors_1.UserError(`${refusal}. Set the "org-id" input to the id of the organization to act for.`);
@@ -39790,7 +39791,7 @@ async function pollJob(api, jobId, opts) {
             unread = null;
         }
         catch (e) {
-            if (!((0, retry_1.isTransient)(e) || (0, retry_1.neverSent)(e) || (0, retry_1.connectionLost)(e)))
+            if (!((0, retry_1.isTransient)(e) || (0, retry_1.neverSent)(e) || (0, retry_1.mayHaveActed)(e)))
                 throw e;
             if (!unread)
                 core.info(`Job ${jobId}: its status could not be read (${(0, ciCheck_1.printable)((0, errors_1.formatError)(e))}); asking again.`);
@@ -41572,7 +41573,7 @@ exports.TIMEOUT_PREFIX = exports.DEFAULT_RETRY = void 0;
 exports.withRetry = withRetry;
 exports.isTransient = isTransient;
 exports.neverSent = neverSent;
-exports.connectionLost = connectionLost;
+exports.mayHaveActed = mayHaveActed;
 const errors_1 = __nccwpck_require__(17);
 exports.DEFAULT_RETRY = { attempts: 3, baseMs: 500, maxMs: 5000 };
 const defaultSleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -41589,7 +41590,7 @@ async function withRetry(fn, opts = exports.DEFAULT_RETRY) {
         }
         catch (e) {
             lastErr = e;
-            const again = isTransient(e) || neverSent(e) || (opts.repeatable !== false && connectionLost(e));
+            const again = mayHaveActed(e) ? opts.repeatable !== false : isTransient(e) || neverSent(e);
             if (!again || i === opts.attempts - 1)
                 throw e;
             const wait = Math.min(opts.maxMs, opts.baseMs * 2 ** i);
@@ -41617,9 +41618,15 @@ function neverSent(e) {
     return (NEVER_SENT.has(codeOf(e)) || syscall === 'connect' || syscall === 'getaddrinfo' || Array.isArray(errors) ||
         /^tunneling socket could not be established|before secure TLS connection was established/.test(message ?? ''));
 }
-/** The connection broke or timed out with the request out: the server may have acted on it. */
-function connectionLost(e) {
-    return LOST.has(codeOf(e)) || (e instanceof Error && e.message.startsWith(exports.TIMEOUT_PREFIX));
+/**
+ * The request went out and no answer came: the connection broke or timed out, or the gateway says so of the service
+ * behind it (504). The server may have acted on it, and may still be acting.
+ */
+function mayHaveActed(e) {
+    if (neverSent(e))
+        return false;
+    return ((e instanceof errors_1.HttpError && e.status === 504) ||
+        LOST.has(codeOf(e)) || (e instanceof Error && e.message.startsWith(exports.TIMEOUT_PREFIX)));
 }
 
 

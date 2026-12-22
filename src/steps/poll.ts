@@ -1,7 +1,7 @@
 import * as core from '@actions/core';
 import { ApiResponse, MaestroApi, expectOk } from '../api';
 import { formatError, JobFailed, JobTimeout } from '../util/errors';
-import { connectionLost, isTransient, neverSent } from '../util/retry';
+import { isTransient, mayHaveActed, neverSent } from '../util/retry';
 import { printable } from './ciCheck';
 
 const TERMINAL = new Set(['COMPLETED', 'FAILED', 'NO_ASSET']);
@@ -43,7 +43,7 @@ export async function pollJob(api: MaestroApi, jobId: string, opts: PollOpts): P
       expectOk(res, `/jobs/${jobId}/status`);
       unread = null;
     } catch (e) {
-      if (!(isTransient(e) || neverSent(e) || connectionLost(e))) throw e;
+      if (!(isTransient(e) || neverSent(e) || mayHaveActed(e))) throw e;
       if (!unread) core.info(`Job ${jobId}: its status could not be read (${printable(formatError(e))}); asking again.`);
       unread = e;
       await sleep(intervalMs);
