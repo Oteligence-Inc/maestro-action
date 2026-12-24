@@ -498,7 +498,7 @@ file key, which is read once). A generated configuration whose logs pipeline (`l
 the first three and the generator's `redaction/db` and `transform/truncate` is not the generated one and passes: the
 front tier (`collector-loadbalancer.yaml`) and, usually, a collector of your own. A generated configuration that still
 holds the `batch` processor, which the Collector has deprecated and is to remove, is a `COLLECTOR_BATCH_DEPRECATED`
-warning at its `logs` pipeline's line (rule set version 5): build again and deploy the new file before upgrading the
+warning in the file that holds it, at its `logs` pipeline's line (rule set version 5): build again and deploy the new file before upgrading the
 Collector past that removal. A Helm values file, or a collector
 file without its own receivers and exporters (one layered over another with a second `--config`), is a fragment: it is
 judged with the processors every collector configuration in its directory defines, so a `values-prod.yaml` that

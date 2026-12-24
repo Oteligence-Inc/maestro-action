@@ -1624,6 +1624,109 @@
           "skip": ""
         }
       ]
+    },
+    {
+      "name": "the batch processor is named in the values file that defines it: not in one regenerated beside it, nor in one of the customer's own beside a current one",
+      "files": [
+        {
+          "path": "chart/values-prod.yaml",
+          "text": "mode: deployment\nconfig:\n  processors:\n    memory_limiter: {check_interval: 1s, limit_mib: 512}\n    redaction/identifiers: {allow_all_keys: true}\n    redaction: {allow_all_keys: true}\n    transform/pii: {error_mode: ignore}\n    transform/exceptions: {error_mode: ignore}\n    batch: {}\n  receivers:\n    otlp: {protocols: {grpc: {endpoint: \"0.0.0.0:4317\"}}}\n  exporters:\n    debug: {}\n  service:\n    pipelines:\n      logs:\n        receivers: [otlp]\n        processors: [memory_limiter, redaction/identifiers, redaction, transform/pii, transform/exceptions, batch]\n        exporters: [debug]\n"
+        },
+        {
+          "path": "chart/values-staging.yaml",
+          "text": "mode: deployment\nconfig:\n  processors:\n    memory_limiter: {check_interval: 1s, limit_mib: 512}\n    redaction/identifiers: {allow_all_keys: true}\n    redaction: {allow_all_keys: true}\n    transform/pii: {error_mode: ignore}\n    transform/exceptions: {error_mode: ignore}\n    queue_batch: {}\n  receivers:\n    otlp: {protocols: {grpc: {endpoint: \"0.0.0.0:4317\"}}}\n  exporters:\n    debug: {}\n  service:\n    pipelines:\n      logs:\n        receivers: [otlp]\n        processors: [memory_limiter, redaction/identifiers, redaction, transform/pii, transform/exceptions, queue_batch]\n        exporters: [debug]\n"
+        },
+        {
+          "path": "other/values.yaml",
+          "text": "mode: deployment\nconfig:\n  processors:\n    memory_limiter: {check_interval: 1s, limit_mib: 512}\n    redaction/identifiers: {allow_all_keys: true}\n    redaction: {allow_all_keys: true}\n    transform/pii: {error_mode: ignore}\n    transform/exceptions: {error_mode: ignore}\n    queue_batch: {}\n  receivers:\n    otlp: {protocols: {grpc: {endpoint: \"0.0.0.0:4317\"}}}\n  exporters:\n    debug: {}\n  service:\n    pipelines:\n      logs:\n        receivers: [otlp]\n        processors: [memory_limiter, redaction/identifiers, redaction, transform/pii, transform/exceptions, queue_batch]\n        exporters: [debug]\n"
+        },
+        {
+          "path": "other/values-own.yaml",
+          "text": "config:\n  processors:\n    batch: {}\n  service:\n    pipelines:\n      logs:\n        processors: [memory_limiter, batch]\n"
+        }
+      ],
+      "findings": [
+        {
+          "rule": "COLLECTOR_BATCH_DEPRECATED",
+          "severity": "warning",
+          "name": "collector.pipelines.logs",
+          "path": "chart/values-prod.yaml",
+          "line": 16
+        },
+        {
+          "rule": "COLLECTOR_LOGS_PROCESSOR_DROPPED",
+          "severity": "error",
+          "name": "collector.pipelines.logs",
+          "path": "other/values-own.yaml",
+          "line": 6
+        }
+      ],
+      "problems": [],
+      "collectors": []
+    },
+    {
+      "name": "a pipeline that names no processors, and one whose grouping processor has a name of its own, still show the batch processor their configuration defines; a list where the definitions belong defines none",
+      "files": [
+        {
+          "path": "a/collector.yaml",
+          "text": "processors:\n  memory_limiter: {check_interval: 1s, limit_mib: 512}\n  redaction/identifiers: {allow_all_keys: true}\n  redaction: {allow_all_keys: true}\n  transform/pii: {error_mode: ignore}\n  transform/exceptions: {error_mode: ignore}\n  batch: {}\nreceivers:\n  otlp: {protocols: {grpc: {endpoint: \"0.0.0.0:4317\"}}}\nexporters:\n  debug: {}\nservice:\n  pipelines:\n    logs:\n      receivers: [otlp]\n      processors: null\n      exporters: [debug]\n"
+        },
+        {
+          "path": "b/collector.yaml",
+          "text": "processors:\n  memory_limiter: {check_interval: 1s, limit_mib: 512}\n  redaction/identifiers: {allow_all_keys: true}\n  redaction: {allow_all_keys: true}\n  transform/pii: {error_mode: ignore}\n  transform/exceptions: {error_mode: ignore}\n  batch/2: {}\nreceivers:\n  otlp: {protocols: {grpc: {endpoint: \"0.0.0.0:4317\"}}}\nexporters:\n  debug: {}\nservice:\n  pipelines:\n    logs:\n      receivers: [otlp]\n      processors: [memory_limiter, redaction/identifiers, redaction, transform/pii, transform/exceptions, batch/2]\n      exporters: [debug]\n"
+        },
+        {
+          "path": "c/collector.yaml",
+          "text": "processors: [batch, redaction, transform/pii]\nreceivers:\n  otlp: {protocols: {grpc: {endpoint: \"0.0.0.0:4317\"}}}\nexporters:\n  debug: {}\nservice:\n  pipelines:\n    logs:\n      receivers: [otlp]\n      processors: [batch]\n      exporters: [debug]\n"
+        }
+      ],
+      "findings": [
+        {
+          "rule": "COLLECTOR_BATCH_DEPRECATED",
+          "severity": "warning",
+          "name": "collector.pipelines.logs",
+          "path": "a/collector.yaml",
+          "line": 14
+        },
+        {
+          "rule": "COLLECTOR_LOGS_PROCESSOR_DROPPED",
+          "severity": "error",
+          "name": "collector.pipelines.logs",
+          "path": "a/collector.yaml",
+          "line": 14
+        },
+        {
+          "rule": "COLLECTOR_BATCH_DEPRECATED",
+          "severity": "warning",
+          "name": "collector.pipelines.logs",
+          "path": "b/collector.yaml",
+          "line": 14
+        }
+      ],
+      "problems": [],
+      "collectors": [
+        {
+          "path": "a/collector.yaml",
+          "line": 1,
+          "env": [],
+          "dirs": [],
+          "skip": ""
+        },
+        {
+          "path": "b/collector.yaml",
+          "line": 1,
+          "env": [],
+          "dirs": [],
+          "skip": ""
+        },
+        {
+          "path": "c/collector.yaml",
+          "line": 1,
+          "env": [],
+          "dirs": [],
+          "skip": ""
+        }
+      ]
     }
   ]
 }

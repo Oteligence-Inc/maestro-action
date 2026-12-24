@@ -32254,11 +32254,11 @@ exports.listed = listed;
 exports.dropsProcessor = dropsProcessor;
 exports.unreadable = unreadable;
 /** The newest rule-set version this Action reads; it reads every version from 1 up and names them all to the platform. */
-exports.VERSION = 4;
+exports.VERSION = 5;
 /** The rule-set versions this Action reads; the platform serves the highest it has. */
-exports.VERSIONS = [1, 2, 3, 4];
+exports.VERSIONS = [1, 2, 3, 4, 5];
 /** The SHA-256 of the evaluation fixture suite this release was tested against; the server serves its own. */
-exports.CASES_DIGEST = '1841c6e602817098b6e291b8751c3913fca5de34c48aab3c4e3838bc054c177e';
+exports.CASES_DIGEST = 'a02273c42e760455347d43c6ceca52abf2abc083f71cc33916aa1fb1b484224d';
 /**
  * The setting the Action writes for each logs pipeline of a collector configuration it finds, valued
  * "<the pipeline's processors>|<the processors the configuration defines>"; the files' own settings under it are not read.
@@ -32278,6 +32278,7 @@ exports.TESTS = [
     'profile_below_floor',
     'keeps_processors',
     'not_listed',
+    'defines_processor',
 ];
 const LEVELS = ['ALL', 'TRACE', 'DEBUG', 'INFO', 'WARN', 'ERROR', 'FATAL', 'OFF'];
 /** The shape of a folded name a finding carries; job-manager lists no other. */
@@ -32347,6 +32348,8 @@ function passesTest(r, raw, set) {
         return true;
     if (r.test === 'keeps_processors')
         return dropsProcessor(r.values, v);
+    if (r.test === 'defines_processor')
+        return definesProcessor(r.values, v);
     // A list test reads its elements whatever else the list holds: a placeholder element names nothing it looks for.
     if (r.test === 'exposes_loggers')
         return v.split(',').some((p) => trimAscii(p) === 'loggers' || trimAscii(p) === '*');
@@ -32384,7 +32387,8 @@ function listed(entries, value) {
 }
 /**
  * Whether a logs pipeline of the generated collector configuration lacks a processor it keeps: the pipeline's list is
- * the value before its first |, the configuration's defined processors after it, and a placeholder in the list passes.
+ * the value before its first |, the configuration's defined processors after it, and after a second | those the other
+ * configurations of its directory define; a placeholder in the list passes.
  * The configuration is the generated one when it defines or names two or more of the unconditional values and the
  * markers (marked !, never required); a value marked ? is required only where the configuration defines it.
  */
@@ -32394,7 +32398,7 @@ function dropsProcessor(values, value) {
     if (exports.PLACEHOLDER.test(trimAscii(list)))
         return false;
     const pipeline = processorNames(list);
-    const defined = processorNames(bar < 0 ? '' : value.slice(bar + 1));
+    const defined = processorNames(bar < 0 ? '' : value.slice(bar + 1).replace(/\|/g, ','));
     let governed = 0;
     const required = [];
     for (const v of values) {
@@ -32415,6 +32419,17 @@ function dropsProcessor(values, value) {
     if (governed < 2)
         return false;
     return required.some((v) => !pipeline.has(v));
+}
+/**
+ * Whether the generated collector configuration defines or names a processor of the rule's unmarked values. It is the
+ * generated one when it defines or names two or more of the values marked !; a placeholder in the pipeline's list hides
+ * nothing the configuration defines. Only the file's own processors are read, not those after a second |, and a
+ * processor counts by its type, batch/2 as batch.
+ */
+function definesProcessor(values, value) {
+    const own = processorNames(value.split('|').slice(0, 2).join(','));
+    const markers = values.filter((v) => v.startsWith('!') && own.has(v.substring(1))).length;
+    return markers >= 2 && [...own].some((p) => values.includes(p.split('/')[0]));
 }
 function processorNames(csv) {
     const out = new Set();
@@ -32724,10 +32739,11 @@ const os = __importStar(__nccwpck_require__(857));
 const path = __importStar(__nccwpck_require__(6928));
 const ciRules_1 = __nccwpck_require__(7944);
 /**
- * The collector the check validates with unless told otherwise: the release every generated collector configuration
- * is validated for, pinned by digest.
+ * The collector the check validates with unless told otherwise, pinned by digest: a release that starts every generated
+ * collector configuration, one that keeps evidence or governance records included, which the oldest supported release
+ * refuses.
  */
-exports.COLLECTOR_IMAGE = 'otel/opentelemetry-collector-contrib:0.155.0@sha256:4935caa35e9a4cb387e35732e8fb22b2b5759af8d12e7043357f03837f6e8df5';
+exports.COLLECTOR_IMAGE = 'otel/opentelemetry-collector-contrib:0.167.0@sha256:f563e1c93442c64c14b6922c9ec92ef611b74af509987e17014e685d64f2b8d0';
 /** The most distinct collector configurations one check validates. */
 exports.COLLECTOR_VALIDATION_MAX = 20;
 /** A container image reference the check runs: a name, a tag and a digest, never an option. */

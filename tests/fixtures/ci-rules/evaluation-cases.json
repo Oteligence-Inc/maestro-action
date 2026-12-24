@@ -5341,7 +5341,7 @@
       "line" : 5
     } ]
   }, {
-    "name" : "collector: a generated configuration that still defines batch is a warning, named once; today's, its successor and a collector of the customer's own are not",
+    "name" : "collector: a generated configuration that still defines batch, by whatever name, is a warning, named once; today's, its successor, a collector of the customer's own, and a file beside one that defines it are not, though one that drops the redaction its directory defines still is",
     "ruleSet" : "347407642ec6bff8bbd7bc59dc607bafaa14adbb8248aa74a9fb918d44458586",
     "lockFree" : true,
     "settings" : [ {
@@ -5374,6 +5374,21 @@
       "value" : "memory_limiter,batch|memory_limiter,batch",
       "path" : "config/own-collector.yaml",
       "line" : 20
+    }, {
+      "name" : "collector.pipelines.logs",
+      "value" : "memory_limiter,filter/governance_records,resource,attributes,redaction/identifiers,redaction,transform/pii,transform/exceptions,batch/2|memory_limiter,resource,attributes,redaction/identifiers,redaction,redaction/db,transform/truncate,transform/pii,transform/exceptions,tail_sampling,batch/2",
+      "path" : "deploy/named-collector-config.yaml",
+      "line" : 398
+    }, {
+      "name" : "collector.pipelines.logs",
+      "value" : "memory_limiter,filter/governance_records,resource,attributes,redaction/identifiers,redaction,transform/pii,transform/exceptions|memory_limiter,resource,attributes,redaction/identifiers,redaction,redaction/db,transform/truncate,transform/pii,transform/exceptions,tail_sampling|memory_limiter,resource,attributes,redaction/identifiers,redaction,redaction/db,transform/truncate,transform/pii,transform/exceptions,tail_sampling,batch",
+      "path" : "chart/values-staging.yaml",
+      "line" : 390
+    }, {
+      "name" : "collector.pipelines.logs",
+      "value" : "batch|batch|memory_limiter,resource,attributes,redaction/identifiers,redaction,redaction/db,transform/truncate,transform/pii,transform/exceptions,tail_sampling",
+      "path" : "chart/values-own.yaml",
+      "line" : 9
     } ],
     "findings" : [ {
       "rule" : "COLLECTOR_BATCH_DEPRECATED",
@@ -5387,6 +5402,18 @@
       "name" : "collector.pipelines.logs",
       "path" : "deploy/templated-collector-config.yaml",
       "line" : 12
+    }, {
+      "rule" : "COLLECTOR_BATCH_DEPRECATED",
+      "severity" : "warning",
+      "name" : "collector.pipelines.logs",
+      "path" : "deploy/named-collector-config.yaml",
+      "line" : 398
+    }, {
+      "rule" : "COLLECTOR_LOGS_PROCESSOR_DROPPED",
+      "severity" : "error",
+      "name" : "collector.pipelines.logs",
+      "path" : "chart/values-own.yaml",
+      "line" : 9
     } ]
   }, {
     "name" : "version 4: a generated configuration that defines batch is not named",
