@@ -10,7 +10,7 @@ import evaluation from '../fixtures/ci-rules/evaluation-cases.json';
 // The CLI's suite holds a copy of this file and pins the same digest. Each suite checks only its own copy, so a case
 // is added to both by copying the file and its digest to both repositories.
 const SUITE = path.join(__dirname, '..', 'fixtures', 'ci-rules', 'extraction-cases.json');
-const EXTRACTION_CASES_DIGEST = 'd1b9c5fb2be12971a781390059b1ecbe427ad58c8dbb7f54e255bd43a8520db2';
+const EXTRACTION_CASES_DIGEST = 'd53e4c4216bcb7dbbbdf62a3864ee84326f81f434df0f2b43a3ff1afbab9d438';
 
 interface Case {
   name: string;

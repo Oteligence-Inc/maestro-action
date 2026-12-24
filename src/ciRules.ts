@@ -3,13 +3,13 @@
 // to the same answers, and CASES_DIGEST pins which copy of that suite this release was tested against.
 
 /** The newest rule-set version this Action reads; it reads every version from 1 up and names them all to the platform. */
-export const VERSION = 4;
+export const VERSION = 5;
 
 /** The rule-set versions this Action reads; the platform serves the highest it has. */
-export const VERSIONS = [1, 2, 3, 4];
+export const VERSIONS = [1, 2, 3, 4, 5];
 
 /** The SHA-256 of the evaluation fixture suite this release was tested against; the server serves its own. */
-export const CASES_DIGEST = '1841c6e602817098b6e291b8751c3913fca5de34c48aab3c4e3838bc054c177e';
+export const CASES_DIGEST = '1640b2820970b35fa975df7447b82f470e35ef06ed0b6124fb9b6c78c1c6e216';
 
 /**
  * The setting the Action writes for each logs pipeline of a collector configuration it finds, valued
@@ -32,6 +32,7 @@ export const TESTS = [
   'profile_below_floor',
   'keeps_processors',
   'not_listed',
+  'defines_processor',
 ] as const;
 
 export interface Rule {
@@ -135,6 +136,7 @@ export function passesTest(r: Rule, raw: string | null | undefined, set: RuleSet
   if (!(TESTS as readonly string[]).includes(r.test)) throw new Error(`unknown test ${r.test}`);
   if (r.test === 'any') return true;
   if (r.test === 'keeps_processors') return dropsProcessor(r.values, v);
+  if (r.test === 'defines_processor') return definesProcessor(r.values, v);
   // A list test reads its elements whatever else the list holds: a placeholder element names nothing it looks for.
   if (r.test === 'exposes_loggers') return v.split(',').some((p) => trimAscii(p) === 'loggers' || trimAscii(p) === '*');
   if (r.test === 'profile_below_floor') return v.split(',').some((p) => r.values.includes(trimAscii(p)));
@@ -198,6 +200,17 @@ export function dropsProcessor(values: string[], value: string): boolean {
   }
   if (governed < 2) return false;
   return required.some((v) => !pipeline.has(v));
+}
+
+/**
+ * Whether the generated collector configuration defines or names a processor of the rule's unmarked values. It is the
+ * generated one when it defines or names two or more of the values marked !; a placeholder in the pipeline's list hides
+ * nothing the configuration defines.
+ */
+function definesProcessor(values: string[], value: string): boolean {
+  const all = processorNames(value.replace(/\|/g, ','));
+  const markers = values.filter((v) => v.startsWith('!') && all.has(v.substring(1))).length;
+  return markers >= 2 && values.some((v) => all.has(v));
 }
 
 function processorNames(csv: string): Set<string> {

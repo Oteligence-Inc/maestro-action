@@ -2,10 +2,10 @@
   "version" : 1,
   "about" : "Each case names its rule set by digest; ruleSets holds each one as the platform serves it, at the case's version (the newest where it names none). An interpreter evaluates a case's settings against its rule set and must give exactly its findings, in order: for each setting in turn, each rule that holds, in the rule set's order, once per rule, name, path and line. Regenerate ruleSets with -Dci-rules.write=true; findings are written by hand.",
   "ruleSets" : {
-    "0e1576fd6158a2ed9ebadd08998fe33122f0c40c4d74fc70e0573c77337ee226" : {
-      "version" : 4,
-      "mode" : "FAIL_ON_NEW",
-      "floor" : "INFO",
+    "0d4d51607dffb5a8b959ca72ae57dff95a739174f7f4f287660252e543ad1149" : {
+      "version" : 5,
+      "mode" : "WARN",
+      "floor" : "WARN",
       "exporter" : "otlp",
       "lockFree" : false,
       "rules" : [ {
@@ -169,6 +169,16 @@
         "values" : [ ],
         "since" : 3
       }, {
+        "id" : "COLLECTOR_BATCH_DEPRECATED",
+        "severity" : "warning",
+        "exact" : [ "collector.pipelines.logs" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "defines_processor",
+        "values" : [ "batch", "!redaction", "!transform/pii", "!transform/exceptions", "!redaction/db", "!transform/truncate" ],
+        "since" : 5
+      }, {
         "id" : "LOG_LEVEL_BELOW_FLOOR",
         "severity" : "error",
         "exact" : [ ],
@@ -199,10 +209,10 @@
         "values" : [ ],
         "since" : 1
       } ],
-      "digest" : "0e1576fd6158a2ed9ebadd08998fe33122f0c40c4d74fc70e0573c77337ee226"
+      "digest" : "0d4d51607dffb5a8b959ca72ae57dff95a739174f7f4f287660252e543ad1149"
     },
-    "180c3a7889f027d00bab3b31b3927a293398e81b3554844dd5c5c3330bb0c8c8" : {
-      "version" : 4,
+    "298762a047531e31ca4cae1ca653185f8c0d1ced3f10aa6dc73edbc170b417a9" : {
+      "version" : 5,
       "mode" : "WARN",
       "floor" : "INFO",
       "exporter" : "otlp",
@@ -367,6 +377,424 @@
         "test" : "any",
         "values" : [ ],
         "since" : 3
+      }, {
+        "id" : "COLLECTOR_BATCH_DEPRECATED",
+        "severity" : "warning",
+        "exact" : [ "collector.pipelines.logs" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "defines_processor",
+        "values" : [ "batch", "!redaction", "!transform/pii", "!transform/exceptions", "!redaction/db", "!transform/truncate" ],
+        "since" : 5
+      }, {
+        "id" : "LOG_LEVEL_BELOW_FLOOR",
+        "severity" : "error",
+        "exact" : [ ],
+        "prefixes" : [ "logging.level." ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "below_floor",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "FLOOR_LOWERED",
+        "severity" : "error",
+        "exact" : [ "otel.oteligence.logs.floor" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "below_floor",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "LOGS_EXPORTER_NOT_LOCKED",
+        "severity" : "error",
+        "exact" : [ "otel.logs.exporter" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "not_exporter",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "PROFILE_BELOW_FLOOR",
+        "severity" : "error",
+        "exact" : [ "spring.profiles.active", "spring.profiles.include" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "profile_below_floor",
+        "values" : [ "qa" ],
+        "since" : 1
+      } ],
+      "digest" : "298762a047531e31ca4cae1ca653185f8c0d1ced3f10aa6dc73edbc170b417a9"
+    },
+    "347407642ec6bff8bbd7bc59dc607bafaa14adbb8248aa74a9fb918d44458586" : {
+      "version" : 5,
+      "mode" : "WARN",
+      "floor" : "INFO",
+      "exporter" : null,
+      "lockFree" : true,
+      "rules" : [ {
+        "id" : "SPRING_DEBUG",
+        "severity" : "warning",
+        "exact" : [ "debug", "trace" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "spring_set",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "LOGGING_FILE_AT_DEPLOY",
+        "severity" : "warning",
+        "exact" : [ "logging.config", "logback.configurationfile", "log4j2.configurationfile", "log4j.configurationfile", "log4j.configuration" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "any",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "LOGGERS_ENDPOINT_EXPOSED",
+        "severity" : "warning",
+        "exact" : [ "management.endpoints.web.exposure.include" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "exposes_loggers",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "LOGS_ENDPOINT_SET",
+        "severity" : "warning",
+        "exact" : [ ],
+        "prefixes" : [ "otel.exporter.otlp.logs." ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "any",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "DECLARATIVE_CONFIG",
+        "severity" : "error",
+        "exact" : [ "otel.config.file", "otel.experimental.config.file" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "any",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "AGENT_DEBUG",
+        "severity" : "error",
+        "exact" : [ "otel.javaagent.debug" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "otel_true",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "AGENT_V3_PREVIEW",
+        "severity" : "warning",
+        "exact" : [ "otel.instrumentation.common.v3.preview" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "otel_true",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "EXTENSION_POLICY_SET",
+        "severity" : "error",
+        "exact" : [ ],
+        "prefixes" : [ "otel.oteligence." ],
+        "suffixes" : [ ],
+        "except" : [ "otel.oteligence.logs.floor", "otel.oteligence.logs.state.interval", "otel.oteligence.logs.window.path", "otel.oteligence.resource.attributes", "otel.oteligence.resource.disabled.keys", "otel.oteligence.drop.health.traces", "otel.oteligence.trace.skipped.libraries" ],
+        "test" : "any",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "LOG_CAPTURE_SETTING",
+        "severity" : "warning",
+        "exact" : [ ],
+        "prefixes" : [ "otel.instrumentation.logback.appender.experimental.capture", "otel.instrumentation.log4j.appender.experimental.capture", "otel.instrumentation.logback.appender.experimental.log.attributes", "otel.instrumentation.log4j.appender.experimental.log.attributes" ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "any",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "SQL_SANITIZER_OFF",
+        "severity" : "error",
+        "exact" : [ ],
+        "prefixes" : [ ],
+        "suffixes" : [ ".statement.sanitizer.enabled", ".query.sanitization.enabled" ],
+        "except" : [ ],
+        "test" : "otel_false",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "SQL_PARAMETERS_CAPTURED",
+        "severity" : "error",
+        "exact" : [ ],
+        "prefixes" : [ ],
+        "suffixes" : [ ".experimental.capture.query.parameters" ],
+        "except" : [ ],
+        "test" : "otel_true",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "OVERRIDE_REFUSED",
+        "severity" : "warning",
+        "exact" : [ "otel.experimental.javascript.snippet", "otel.instrumentation.common.db.experimental.sqlcommenter.enabled", "otel.instrumentation.common.default.enabled", "otel.instrumentation.genai.capture.message.content", "otel.instrumentation.http.client.capture.request.headers", "otel.instrumentation.http.client.capture.response.headers", "otel.instrumentation.http.server.capture.request.headers", "otel.instrumentation.http.server.capture.response.headers", "otel.instrumentation.messaging.experimental.capture.headers", "otel.instrumentation.sanitization.url.experimental.sensitive.query.parameters", "otel.java.disabled.resource.providers", "otel.javaagent.enabled", "otel.javaagent.exclude.class.loaders", "otel.javaagent.exclude.classes", "otel.metrics.exporter", "otel.resource.disabled.keys", "otel.sdk.disabled", "otel.traces.exporter", "otel.traces.sampler" ],
+        "prefixes" : [ "otel.exporter.otlp.metrics.", "otel.exporter.otlp.traces.", "otel.exporter.prometheus." ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "any",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "COLLECTOR_LOGS_PROCESSOR_DROPPED",
+        "severity" : "error",
+        "exact" : [ "collector.pipelines.logs" ],
+        "prefixes" : [ "collector.pipelines.logs/" ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "keeps_processors",
+        "values" : [ "redaction", "transform/pii", "transform/exceptions", "?redaction/identifiers", "!redaction/db", "!transform/truncate" ],
+        "since" : 2
+      }, {
+        "id" : "COLLECTOR_CONFIG_INVALID",
+        "severity" : "warning",
+        "exact" : [ "collector.validate" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "any",
+        "values" : [ ],
+        "since" : 2
+      }, {
+        "id" : "VENDOR_LOG_FORWARDING",
+        "severity" : "warning",
+        "exact" : [ "new.relic.application.logging.forwarding.enabled", "newrelic.config.application.logging.forwarding.enabled", "elastic.apm.log.sending", "sentry.logs.enabled", "dd.logs.enabled", "dd.logs.config.container.collect.all", "datadog.logs.enabled", "datadog.logs.containercollectall" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "otel_true",
+        "values" : [ ],
+        "since" : 3
+      }, {
+        "id" : "STRUCTURED_ATTRIBUTES_SET",
+        "severity" : "warning",
+        "exact" : [ ],
+        "prefixes" : [ "otel.instrumentation.common.logging.structured.attributes." ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "any",
+        "values" : [ ],
+        "since" : 3
+      }, {
+        "id" : "COLLECTOR_BATCH_DEPRECATED",
+        "severity" : "warning",
+        "exact" : [ "collector.pipelines.logs" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "defines_processor",
+        "values" : [ "batch", "!redaction", "!transform/pii", "!transform/exceptions", "!redaction/db", "!transform/truncate" ],
+        "since" : 5
+      }, {
+        "id" : "LOG_LEVEL_BELOW_FLOOR",
+        "severity" : "warning",
+        "exact" : [ ],
+        "prefixes" : [ "logging.level." ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "below_floor",
+        "values" : [ ],
+        "since" : 1
+      } ],
+      "digest" : "347407642ec6bff8bbd7bc59dc607bafaa14adbb8248aa74a9fb918d44458586"
+    },
+    "44b3a56ac133caf3d5faf0b1e9556d46d4ab923b0ec779493c56fca93e2ed212" : {
+      "version" : 5,
+      "mode" : "WARN",
+      "floor" : "INFO",
+      "exporter" : "otlp",
+      "lockFree" : false,
+      "rules" : [ {
+        "id" : "SPRING_DEBUG",
+        "severity" : "warning",
+        "exact" : [ "debug", "trace" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "spring_set",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "LOGGING_FILE_AT_DEPLOY",
+        "severity" : "warning",
+        "exact" : [ "logging.config", "logback.configurationfile", "log4j2.configurationfile", "log4j.configurationfile", "log4j.configuration" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "any",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "LOGGERS_ENDPOINT_EXPOSED",
+        "severity" : "warning",
+        "exact" : [ "management.endpoints.web.exposure.include" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "exposes_loggers",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "LOGS_ENDPOINT_SET",
+        "severity" : "warning",
+        "exact" : [ ],
+        "prefixes" : [ "otel.exporter.otlp.logs." ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "any",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "DECLARATIVE_CONFIG",
+        "severity" : "error",
+        "exact" : [ "otel.config.file", "otel.experimental.config.file" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "any",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "AGENT_DEBUG",
+        "severity" : "error",
+        "exact" : [ "otel.javaagent.debug" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "otel_true",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "AGENT_V3_PREVIEW",
+        "severity" : "warning",
+        "exact" : [ "otel.instrumentation.common.v3.preview" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "otel_true",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "EXTENSION_POLICY_SET",
+        "severity" : "error",
+        "exact" : [ ],
+        "prefixes" : [ "otel.oteligence." ],
+        "suffixes" : [ ],
+        "except" : [ "otel.oteligence.logs.floor", "otel.oteligence.logs.state.interval", "otel.oteligence.logs.window.path", "otel.oteligence.resource.attributes", "otel.oteligence.resource.disabled.keys", "otel.oteligence.drop.health.traces", "otel.oteligence.trace.skipped.libraries" ],
+        "test" : "any",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "LOG_CAPTURE_SETTING",
+        "severity" : "warning",
+        "exact" : [ ],
+        "prefixes" : [ "otel.instrumentation.logback.appender.experimental.capture", "otel.instrumentation.log4j.appender.experimental.capture", "otel.instrumentation.logback.appender.experimental.log.attributes", "otel.instrumentation.log4j.appender.experimental.log.attributes" ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "any",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "SQL_SANITIZER_OFF",
+        "severity" : "error",
+        "exact" : [ ],
+        "prefixes" : [ ],
+        "suffixes" : [ ".statement.sanitizer.enabled", ".query.sanitization.enabled" ],
+        "except" : [ ],
+        "test" : "otel_false",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "SQL_PARAMETERS_CAPTURED",
+        "severity" : "error",
+        "exact" : [ ],
+        "prefixes" : [ ],
+        "suffixes" : [ ".experimental.capture.query.parameters" ],
+        "except" : [ ],
+        "test" : "otel_true",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "OVERRIDE_REFUSED",
+        "severity" : "warning",
+        "exact" : [ "otel.experimental.javascript.snippet", "otel.instrumentation.common.db.experimental.sqlcommenter.enabled", "otel.instrumentation.common.default.enabled", "otel.instrumentation.genai.capture.message.content", "otel.instrumentation.http.client.capture.request.headers", "otel.instrumentation.http.client.capture.response.headers", "otel.instrumentation.http.server.capture.request.headers", "otel.instrumentation.http.server.capture.response.headers", "otel.instrumentation.messaging.experimental.capture.headers", "otel.instrumentation.sanitization.url.experimental.sensitive.query.parameters", "otel.java.disabled.resource.providers", "otel.javaagent.enabled", "otel.javaagent.exclude.class.loaders", "otel.javaagent.exclude.classes", "otel.metrics.exporter", "otel.resource.disabled.keys", "otel.sdk.disabled", "otel.traces.exporter", "otel.traces.sampler" ],
+        "prefixes" : [ "otel.exporter.otlp.metrics.", "otel.exporter.otlp.traces.", "otel.exporter.prometheus." ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "any",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "COLLECTOR_LOGS_PROCESSOR_DROPPED",
+        "severity" : "error",
+        "exact" : [ "collector.pipelines.logs" ],
+        "prefixes" : [ "collector.pipelines.logs/" ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "keeps_processors",
+        "values" : [ "redaction", "transform/pii", "transform/exceptions", "?redaction/identifiers", "!redaction/db", "!transform/truncate" ],
+        "since" : 2
+      }, {
+        "id" : "COLLECTOR_CONFIG_INVALID",
+        "severity" : "warning",
+        "exact" : [ "collector.validate" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "any",
+        "values" : [ ],
+        "since" : 2
+      }, {
+        "id" : "VENDOR_LOG_FORWARDING",
+        "severity" : "warning",
+        "exact" : [ "new.relic.application.logging.forwarding.enabled", "newrelic.config.application.logging.forwarding.enabled", "elastic.apm.log.sending", "sentry.logs.enabled", "dd.logs.enabled", "dd.logs.config.container.collect.all", "datadog.logs.enabled", "datadog.logs.containercollectall" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "otel_true",
+        "values" : [ ],
+        "since" : 3
+      }, {
+        "id" : "STRUCTURED_ATTRIBUTES_SET",
+        "severity" : "warning",
+        "exact" : [ ],
+        "prefixes" : [ "otel.instrumentation.common.logging.structured.attributes." ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "any",
+        "values" : [ ],
+        "since" : 3
+      }, {
+        "id" : "COLLECTOR_BATCH_DEPRECATED",
+        "severity" : "warning",
+        "exact" : [ "collector.pipelines.logs" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "defines_processor",
+        "values" : [ "batch", "!redaction", "!transform/pii", "!transform/exceptions", "!redaction/db", "!transform/truncate" ],
+        "since" : 5
       }, {
         "id" : "LOG_LEVEL_BELOW_FLOOR",
         "severity" : "error",
@@ -418,833 +846,7 @@
         "values" : [ "dev" ],
         "since" : 1
       } ],
-      "digest" : "180c3a7889f027d00bab3b31b3927a293398e81b3554844dd5c5c3330bb0c8c8"
-    },
-    "32027b97c558470b27fc7c251a969bbd3e20da043cd84b38e9b7808b8b60e57d" : {
-      "version" : 4,
-      "mode" : "FAIL_ON_NEW",
-      "floor" : "INFO",
-      "exporter" : "otlp",
-      "lockFree" : false,
-      "rules" : [ {
-        "id" : "SPRING_DEBUG",
-        "severity" : "warning",
-        "exact" : [ "debug", "trace" ],
-        "prefixes" : [ ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "spring_set",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "LOGGING_FILE_AT_DEPLOY",
-        "severity" : "warning",
-        "exact" : [ "logging.config", "logback.configurationfile", "log4j2.configurationfile", "log4j.configurationfile", "log4j.configuration" ],
-        "prefixes" : [ ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "any",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "LOGGERS_ENDPOINT_EXPOSED",
-        "severity" : "warning",
-        "exact" : [ "management.endpoints.web.exposure.include" ],
-        "prefixes" : [ ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "exposes_loggers",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "LOGS_ENDPOINT_SET",
-        "severity" : "warning",
-        "exact" : [ ],
-        "prefixes" : [ "otel.exporter.otlp.logs." ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "any",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "DECLARATIVE_CONFIG",
-        "severity" : "error",
-        "exact" : [ "otel.config.file", "otel.experimental.config.file" ],
-        "prefixes" : [ ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "any",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "AGENT_DEBUG",
-        "severity" : "error",
-        "exact" : [ "otel.javaagent.debug" ],
-        "prefixes" : [ ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "otel_true",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "AGENT_V3_PREVIEW",
-        "severity" : "warning",
-        "exact" : [ "otel.instrumentation.common.v3.preview" ],
-        "prefixes" : [ ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "otel_true",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "EXTENSION_POLICY_SET",
-        "severity" : "error",
-        "exact" : [ ],
-        "prefixes" : [ "otel.oteligence." ],
-        "suffixes" : [ ],
-        "except" : [ "otel.oteligence.logs.floor", "otel.oteligence.logs.state.interval", "otel.oteligence.logs.window.path", "otel.oteligence.resource.attributes", "otel.oteligence.resource.disabled.keys", "otel.oteligence.drop.health.traces", "otel.oteligence.trace.skipped.libraries" ],
-        "test" : "any",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "LOG_CAPTURE_SETTING",
-        "severity" : "warning",
-        "exact" : [ ],
-        "prefixes" : [ "otel.instrumentation.logback.appender.experimental.capture", "otel.instrumentation.log4j.appender.experimental.capture", "otel.instrumentation.logback.appender.experimental.log.attributes", "otel.instrumentation.log4j.appender.experimental.log.attributes" ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "any",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "SQL_SANITIZER_OFF",
-        "severity" : "error",
-        "exact" : [ ],
-        "prefixes" : [ ],
-        "suffixes" : [ ".statement.sanitizer.enabled", ".query.sanitization.enabled" ],
-        "except" : [ ],
-        "test" : "otel_false",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "SQL_PARAMETERS_CAPTURED",
-        "severity" : "error",
-        "exact" : [ ],
-        "prefixes" : [ ],
-        "suffixes" : [ ".experimental.capture.query.parameters" ],
-        "except" : [ ],
-        "test" : "otel_true",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "OVERRIDE_REFUSED",
-        "severity" : "warning",
-        "exact" : [ "otel.experimental.javascript.snippet", "otel.instrumentation.common.db.experimental.sqlcommenter.enabled", "otel.instrumentation.common.default.enabled", "otel.instrumentation.genai.capture.message.content", "otel.instrumentation.http.client.capture.request.headers", "otel.instrumentation.http.client.capture.response.headers", "otel.instrumentation.http.server.capture.request.headers", "otel.instrumentation.http.server.capture.response.headers", "otel.instrumentation.messaging.experimental.capture.headers", "otel.instrumentation.sanitization.url.experimental.sensitive.query.parameters", "otel.java.disabled.resource.providers", "otel.javaagent.enabled", "otel.javaagent.exclude.class.loaders", "otel.javaagent.exclude.classes", "otel.metrics.exporter", "otel.resource.disabled.keys", "otel.sdk.disabled", "otel.traces.exporter", "otel.traces.sampler" ],
-        "prefixes" : [ "otel.exporter.otlp.metrics.", "otel.exporter.otlp.traces.", "otel.exporter.prometheus." ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "any",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "COLLECTOR_LOGS_PROCESSOR_DROPPED",
-        "severity" : "error",
-        "exact" : [ "collector.pipelines.logs" ],
-        "prefixes" : [ "collector.pipelines.logs/" ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "keeps_processors",
-        "values" : [ "redaction", "transform/pii", "transform/exceptions", "?redaction/identifiers", "!redaction/db", "!transform/truncate" ],
-        "since" : 2
-      }, {
-        "id" : "COLLECTOR_CONFIG_INVALID",
-        "severity" : "warning",
-        "exact" : [ "collector.validate" ],
-        "prefixes" : [ ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "any",
-        "values" : [ ],
-        "since" : 2
-      }, {
-        "id" : "VENDOR_LOG_FORWARDING",
-        "severity" : "warning",
-        "exact" : [ "new.relic.application.logging.forwarding.enabled", "newrelic.config.application.logging.forwarding.enabled", "elastic.apm.log.sending", "sentry.logs.enabled", "dd.logs.enabled", "dd.logs.config.container.collect.all", "datadog.logs.enabled", "datadog.logs.containercollectall" ],
-        "prefixes" : [ ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "otel_true",
-        "values" : [ ],
-        "since" : 3
-      }, {
-        "id" : "STRUCTURED_ATTRIBUTES_SET",
-        "severity" : "warning",
-        "exact" : [ ],
-        "prefixes" : [ "otel.instrumentation.common.logging.structured.attributes." ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "any",
-        "values" : [ ],
-        "since" : 3
-      }, {
-        "id" : "LOG_LEVEL_BELOW_FLOOR",
-        "severity" : "error",
-        "exact" : [ ],
-        "prefixes" : [ "logging.level." ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "below_floor",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "FLOOR_LOWERED",
-        "severity" : "error",
-        "exact" : [ "otel.oteligence.logs.floor" ],
-        "prefixes" : [ ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "below_floor",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "LOGS_EXPORTER_NOT_LOCKED",
-        "severity" : "error",
-        "exact" : [ "otel.logs.exporter" ],
-        "prefixes" : [ ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "not_exporter",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "ENDPOINT_NOT_LISTED",
-        "severity" : "error",
-        "exact" : [ "otel.exporter.otlp.endpoint", "otel.exporter.otlp.traces.endpoint", "otel.exporter.otlp.metrics.endpoint", "otel.exporter.otlp.logs.endpoint", "otel.exporter.zipkin.endpoint" ],
-        "prefixes" : [ ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "not_listed",
-        "values" : [ "http://otel-collector:4317", "https://c.acme.example:4317" ],
-        "since" : 4
-      } ],
-      "digest" : "32027b97c558470b27fc7c251a969bbd3e20da043cd84b38e9b7808b8b60e57d"
-    },
-    "34cadc6dd47395992811f026652daf1314db399aa51c9e284103a4d6e4ccf5a7" : {
-      "version" : 4,
-      "mode" : "WARN",
-      "floor" : "INFO",
-      "exporter" : "otlp",
-      "lockFree" : false,
-      "rules" : [ {
-        "id" : "SPRING_DEBUG",
-        "severity" : "warning",
-        "exact" : [ "debug", "trace" ],
-        "prefixes" : [ ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "spring_set",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "LOGGING_FILE_AT_DEPLOY",
-        "severity" : "warning",
-        "exact" : [ "logging.config", "logback.configurationfile", "log4j2.configurationfile", "log4j.configurationfile", "log4j.configuration" ],
-        "prefixes" : [ ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "any",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "LOGGERS_ENDPOINT_EXPOSED",
-        "severity" : "warning",
-        "exact" : [ "management.endpoints.web.exposure.include" ],
-        "prefixes" : [ ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "exposes_loggers",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "LOGS_ENDPOINT_SET",
-        "severity" : "warning",
-        "exact" : [ ],
-        "prefixes" : [ "otel.exporter.otlp.logs." ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "any",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "DECLARATIVE_CONFIG",
-        "severity" : "error",
-        "exact" : [ "otel.config.file", "otel.experimental.config.file" ],
-        "prefixes" : [ ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "any",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "AGENT_DEBUG",
-        "severity" : "error",
-        "exact" : [ "otel.javaagent.debug" ],
-        "prefixes" : [ ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "otel_true",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "AGENT_V3_PREVIEW",
-        "severity" : "warning",
-        "exact" : [ "otel.instrumentation.common.v3.preview" ],
-        "prefixes" : [ ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "otel_true",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "EXTENSION_POLICY_SET",
-        "severity" : "error",
-        "exact" : [ ],
-        "prefixes" : [ "otel.oteligence." ],
-        "suffixes" : [ ],
-        "except" : [ "otel.oteligence.logs.floor", "otel.oteligence.logs.state.interval", "otel.oteligence.logs.window.path", "otel.oteligence.resource.attributes", "otel.oteligence.resource.disabled.keys", "otel.oteligence.drop.health.traces", "otel.oteligence.trace.skipped.libraries" ],
-        "test" : "any",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "LOG_CAPTURE_SETTING",
-        "severity" : "warning",
-        "exact" : [ ],
-        "prefixes" : [ "otel.instrumentation.logback.appender.experimental.capture", "otel.instrumentation.log4j.appender.experimental.capture", "otel.instrumentation.logback.appender.experimental.log.attributes", "otel.instrumentation.log4j.appender.experimental.log.attributes" ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "any",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "SQL_SANITIZER_OFF",
-        "severity" : "error",
-        "exact" : [ ],
-        "prefixes" : [ ],
-        "suffixes" : [ ".statement.sanitizer.enabled", ".query.sanitization.enabled" ],
-        "except" : [ ],
-        "test" : "otel_false",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "SQL_PARAMETERS_CAPTURED",
-        "severity" : "error",
-        "exact" : [ ],
-        "prefixes" : [ ],
-        "suffixes" : [ ".experimental.capture.query.parameters" ],
-        "except" : [ ],
-        "test" : "otel_true",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "OVERRIDE_REFUSED",
-        "severity" : "warning",
-        "exact" : [ "otel.experimental.javascript.snippet", "otel.instrumentation.common.db.experimental.sqlcommenter.enabled", "otel.instrumentation.common.default.enabled", "otel.instrumentation.genai.capture.message.content", "otel.instrumentation.http.client.capture.request.headers", "otel.instrumentation.http.client.capture.response.headers", "otel.instrumentation.http.server.capture.request.headers", "otel.instrumentation.http.server.capture.response.headers", "otel.instrumentation.messaging.experimental.capture.headers", "otel.instrumentation.sanitization.url.experimental.sensitive.query.parameters", "otel.java.disabled.resource.providers", "otel.javaagent.enabled", "otel.javaagent.exclude.class.loaders", "otel.javaagent.exclude.classes", "otel.metrics.exporter", "otel.resource.disabled.keys", "otel.sdk.disabled", "otel.traces.exporter", "otel.traces.sampler" ],
-        "prefixes" : [ "otel.exporter.otlp.metrics.", "otel.exporter.otlp.traces.", "otel.exporter.prometheus." ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "any",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "COLLECTOR_LOGS_PROCESSOR_DROPPED",
-        "severity" : "error",
-        "exact" : [ "collector.pipelines.logs" ],
-        "prefixes" : [ "collector.pipelines.logs/" ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "keeps_processors",
-        "values" : [ "redaction", "transform/pii", "transform/exceptions", "?redaction/identifiers", "!redaction/db", "!transform/truncate" ],
-        "since" : 2
-      }, {
-        "id" : "COLLECTOR_CONFIG_INVALID",
-        "severity" : "warning",
-        "exact" : [ "collector.validate" ],
-        "prefixes" : [ ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "any",
-        "values" : [ ],
-        "since" : 2
-      }, {
-        "id" : "VENDOR_LOG_FORWARDING",
-        "severity" : "warning",
-        "exact" : [ "new.relic.application.logging.forwarding.enabled", "newrelic.config.application.logging.forwarding.enabled", "elastic.apm.log.sending", "sentry.logs.enabled", "dd.logs.enabled", "dd.logs.config.container.collect.all", "datadog.logs.enabled", "datadog.logs.containercollectall" ],
-        "prefixes" : [ ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "otel_true",
-        "values" : [ ],
-        "since" : 3
-      }, {
-        "id" : "STRUCTURED_ATTRIBUTES_SET",
-        "severity" : "warning",
-        "exact" : [ ],
-        "prefixes" : [ "otel.instrumentation.common.logging.structured.attributes." ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "any",
-        "values" : [ ],
-        "since" : 3
-      }, {
-        "id" : "LOG_LEVEL_BELOW_FLOOR",
-        "severity" : "error",
-        "exact" : [ ],
-        "prefixes" : [ "logging.level." ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "below_floor",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "FLOOR_LOWERED",
-        "severity" : "error",
-        "exact" : [ "otel.oteligence.logs.floor" ],
-        "prefixes" : [ ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "below_floor",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "LOGS_EXPORTER_NOT_LOCKED",
-        "severity" : "error",
-        "exact" : [ "otel.logs.exporter" ],
-        "prefixes" : [ ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "not_exporter",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "PROFILE_BELOW_FLOOR",
-        "severity" : "error",
-        "exact" : [ "spring.profiles.active", "spring.profiles.include" ],
-        "prefixes" : [ ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "profile_below_floor",
-        "values" : [ "qa" ],
-        "since" : 1
-      } ],
-      "digest" : "34cadc6dd47395992811f026652daf1314db399aa51c9e284103a4d6e4ccf5a7"
-    },
-    "3bc55caafba273e045b40215ad047fe0e1bf14d445e88dbc8029d2fb1e06a9c7" : {
-      "version" : 4,
-      "mode" : "WARN",
-      "floor" : "INFO",
-      "exporter" : "otlp",
-      "lockFree" : false,
-      "rules" : [ {
-        "id" : "SPRING_DEBUG",
-        "severity" : "warning",
-        "exact" : [ "debug", "trace" ],
-        "prefixes" : [ ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "spring_set",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "LOGGING_FILE_AT_DEPLOY",
-        "severity" : "warning",
-        "exact" : [ "logging.config", "logback.configurationfile", "log4j2.configurationfile", "log4j.configurationfile", "log4j.configuration" ],
-        "prefixes" : [ ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "any",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "LOGGERS_ENDPOINT_EXPOSED",
-        "severity" : "warning",
-        "exact" : [ "management.endpoints.web.exposure.include" ],
-        "prefixes" : [ ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "exposes_loggers",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "LOGS_ENDPOINT_SET",
-        "severity" : "warning",
-        "exact" : [ ],
-        "prefixes" : [ "otel.exporter.otlp.logs." ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "any",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "DECLARATIVE_CONFIG",
-        "severity" : "error",
-        "exact" : [ "otel.config.file", "otel.experimental.config.file" ],
-        "prefixes" : [ ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "any",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "AGENT_DEBUG",
-        "severity" : "error",
-        "exact" : [ "otel.javaagent.debug" ],
-        "prefixes" : [ ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "otel_true",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "AGENT_V3_PREVIEW",
-        "severity" : "warning",
-        "exact" : [ "otel.instrumentation.common.v3.preview" ],
-        "prefixes" : [ ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "otel_true",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "EXTENSION_POLICY_SET",
-        "severity" : "error",
-        "exact" : [ ],
-        "prefixes" : [ "otel.oteligence." ],
-        "suffixes" : [ ],
-        "except" : [ "otel.oteligence.logs.floor", "otel.oteligence.logs.state.interval", "otel.oteligence.logs.window.path", "otel.oteligence.resource.attributes", "otel.oteligence.resource.disabled.keys", "otel.oteligence.drop.health.traces", "otel.oteligence.trace.skipped.libraries" ],
-        "test" : "any",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "LOG_CAPTURE_SETTING",
-        "severity" : "warning",
-        "exact" : [ ],
-        "prefixes" : [ "otel.instrumentation.logback.appender.experimental.capture", "otel.instrumentation.log4j.appender.experimental.capture", "otel.instrumentation.logback.appender.experimental.log.attributes", "otel.instrumentation.log4j.appender.experimental.log.attributes" ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "any",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "SQL_SANITIZER_OFF",
-        "severity" : "error",
-        "exact" : [ ],
-        "prefixes" : [ ],
-        "suffixes" : [ ".statement.sanitizer.enabled", ".query.sanitization.enabled" ],
-        "except" : [ ],
-        "test" : "otel_false",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "SQL_PARAMETERS_CAPTURED",
-        "severity" : "error",
-        "exact" : [ ],
-        "prefixes" : [ ],
-        "suffixes" : [ ".experimental.capture.query.parameters" ],
-        "except" : [ ],
-        "test" : "otel_true",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "OVERRIDE_REFUSED",
-        "severity" : "warning",
-        "exact" : [ "otel.experimental.javascript.snippet", "otel.instrumentation.common.db.experimental.sqlcommenter.enabled", "otel.instrumentation.common.default.enabled", "otel.instrumentation.genai.capture.message.content", "otel.instrumentation.http.client.capture.request.headers", "otel.instrumentation.http.client.capture.response.headers", "otel.instrumentation.http.server.capture.request.headers", "otel.instrumentation.http.server.capture.response.headers", "otel.instrumentation.messaging.experimental.capture.headers", "otel.instrumentation.sanitization.url.experimental.sensitive.query.parameters", "otel.java.disabled.resource.providers", "otel.javaagent.enabled", "otel.javaagent.exclude.class.loaders", "otel.javaagent.exclude.classes", "otel.metrics.exporter", "otel.resource.disabled.keys", "otel.sdk.disabled", "otel.traces.exporter", "otel.traces.sampler" ],
-        "prefixes" : [ "otel.exporter.otlp.metrics.", "otel.exporter.otlp.traces.", "otel.exporter.prometheus." ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "any",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "COLLECTOR_LOGS_PROCESSOR_DROPPED",
-        "severity" : "error",
-        "exact" : [ "collector.pipelines.logs" ],
-        "prefixes" : [ "collector.pipelines.logs/" ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "keeps_processors",
-        "values" : [ "redaction", "transform/pii", "transform/exceptions", "?redaction/identifiers", "!redaction/db", "!transform/truncate" ],
-        "since" : 2
-      }, {
-        "id" : "COLLECTOR_CONFIG_INVALID",
-        "severity" : "warning",
-        "exact" : [ "collector.validate" ],
-        "prefixes" : [ ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "any",
-        "values" : [ ],
-        "since" : 2
-      }, {
-        "id" : "VENDOR_LOG_FORWARDING",
-        "severity" : "warning",
-        "exact" : [ "new.relic.application.logging.forwarding.enabled", "newrelic.config.application.logging.forwarding.enabled", "elastic.apm.log.sending", "sentry.logs.enabled", "dd.logs.enabled", "dd.logs.config.container.collect.all", "datadog.logs.enabled", "datadog.logs.containercollectall" ],
-        "prefixes" : [ ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "otel_true",
-        "values" : [ ],
-        "since" : 3
-      }, {
-        "id" : "STRUCTURED_ATTRIBUTES_SET",
-        "severity" : "warning",
-        "exact" : [ ],
-        "prefixes" : [ "otel.instrumentation.common.logging.structured.attributes." ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "any",
-        "values" : [ ],
-        "since" : 3
-      }, {
-        "id" : "LOG_LEVEL_BELOW_FLOOR",
-        "severity" : "error",
-        "exact" : [ ],
-        "prefixes" : [ "logging.level." ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "below_floor",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "FLOOR_LOWERED",
-        "severity" : "error",
-        "exact" : [ "otel.oteligence.logs.floor" ],
-        "prefixes" : [ ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "below_floor",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "LOGS_EXPORTER_NOT_LOCKED",
-        "severity" : "error",
-        "exact" : [ "otel.logs.exporter" ],
-        "prefixes" : [ ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "not_exporter",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "PROFILE_BELOW_FLOOR",
-        "severity" : "error",
-        "exact" : [ "spring.profiles.active", "spring.profiles.include" ],
-        "prefixes" : [ ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "profile_below_floor",
-        "values" : [ "dev" ],
-        "since" : 1
-      } ],
-      "digest" : "3bc55caafba273e045b40215ad047fe0e1bf14d445e88dbc8029d2fb1e06a9c7"
-    },
-    "41053041cc1941f889f01df0607c3ba3d8790271dc348ff5bba69ba8575ccaf4" : {
-      "version" : 4,
-      "mode" : "WARN",
-      "floor" : "INFO",
-      "exporter" : "none",
-      "lockFree" : false,
-      "rules" : [ {
-        "id" : "SPRING_DEBUG",
-        "severity" : "warning",
-        "exact" : [ "debug", "trace" ],
-        "prefixes" : [ ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "spring_set",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "LOGGING_FILE_AT_DEPLOY",
-        "severity" : "warning",
-        "exact" : [ "logging.config", "logback.configurationfile", "log4j2.configurationfile", "log4j.configurationfile", "log4j.configuration" ],
-        "prefixes" : [ ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "any",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "LOGGERS_ENDPOINT_EXPOSED",
-        "severity" : "warning",
-        "exact" : [ "management.endpoints.web.exposure.include" ],
-        "prefixes" : [ ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "exposes_loggers",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "LOGS_ENDPOINT_SET",
-        "severity" : "warning",
-        "exact" : [ ],
-        "prefixes" : [ "otel.exporter.otlp.logs." ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "any",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "DECLARATIVE_CONFIG",
-        "severity" : "error",
-        "exact" : [ "otel.config.file", "otel.experimental.config.file" ],
-        "prefixes" : [ ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "any",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "AGENT_DEBUG",
-        "severity" : "error",
-        "exact" : [ "otel.javaagent.debug" ],
-        "prefixes" : [ ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "otel_true",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "AGENT_V3_PREVIEW",
-        "severity" : "warning",
-        "exact" : [ "otel.instrumentation.common.v3.preview" ],
-        "prefixes" : [ ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "otel_true",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "EXTENSION_POLICY_SET",
-        "severity" : "error",
-        "exact" : [ ],
-        "prefixes" : [ "otel.oteligence." ],
-        "suffixes" : [ ],
-        "except" : [ "otel.oteligence.logs.floor", "otel.oteligence.logs.state.interval", "otel.oteligence.logs.window.path", "otel.oteligence.resource.attributes", "otel.oteligence.resource.disabled.keys", "otel.oteligence.drop.health.traces", "otel.oteligence.trace.skipped.libraries" ],
-        "test" : "any",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "LOG_CAPTURE_SETTING",
-        "severity" : "warning",
-        "exact" : [ ],
-        "prefixes" : [ "otel.instrumentation.logback.appender.experimental.capture", "otel.instrumentation.log4j.appender.experimental.capture", "otel.instrumentation.logback.appender.experimental.log.attributes", "otel.instrumentation.log4j.appender.experimental.log.attributes" ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "any",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "SQL_SANITIZER_OFF",
-        "severity" : "error",
-        "exact" : [ ],
-        "prefixes" : [ ],
-        "suffixes" : [ ".statement.sanitizer.enabled", ".query.sanitization.enabled" ],
-        "except" : [ ],
-        "test" : "otel_false",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "SQL_PARAMETERS_CAPTURED",
-        "severity" : "error",
-        "exact" : [ ],
-        "prefixes" : [ ],
-        "suffixes" : [ ".experimental.capture.query.parameters" ],
-        "except" : [ ],
-        "test" : "otel_true",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "OVERRIDE_REFUSED",
-        "severity" : "warning",
-        "exact" : [ "otel.experimental.javascript.snippet", "otel.instrumentation.common.db.experimental.sqlcommenter.enabled", "otel.instrumentation.common.default.enabled", "otel.instrumentation.genai.capture.message.content", "otel.instrumentation.http.client.capture.request.headers", "otel.instrumentation.http.client.capture.response.headers", "otel.instrumentation.http.server.capture.request.headers", "otel.instrumentation.http.server.capture.response.headers", "otel.instrumentation.messaging.experimental.capture.headers", "otel.instrumentation.sanitization.url.experimental.sensitive.query.parameters", "otel.java.disabled.resource.providers", "otel.javaagent.enabled", "otel.javaagent.exclude.class.loaders", "otel.javaagent.exclude.classes", "otel.metrics.exporter", "otel.resource.disabled.keys", "otel.sdk.disabled", "otel.traces.exporter", "otel.traces.sampler" ],
-        "prefixes" : [ "otel.exporter.otlp.metrics.", "otel.exporter.otlp.traces.", "otel.exporter.prometheus." ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "any",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "COLLECTOR_LOGS_PROCESSOR_DROPPED",
-        "severity" : "error",
-        "exact" : [ "collector.pipelines.logs" ],
-        "prefixes" : [ "collector.pipelines.logs/" ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "keeps_processors",
-        "values" : [ "redaction", "transform/pii", "transform/exceptions", "?redaction/identifiers", "!redaction/db", "!transform/truncate" ],
-        "since" : 2
-      }, {
-        "id" : "COLLECTOR_CONFIG_INVALID",
-        "severity" : "warning",
-        "exact" : [ "collector.validate" ],
-        "prefixes" : [ ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "any",
-        "values" : [ ],
-        "since" : 2
-      }, {
-        "id" : "VENDOR_LOG_FORWARDING",
-        "severity" : "warning",
-        "exact" : [ "new.relic.application.logging.forwarding.enabled", "newrelic.config.application.logging.forwarding.enabled", "elastic.apm.log.sending", "sentry.logs.enabled", "dd.logs.enabled", "dd.logs.config.container.collect.all", "datadog.logs.enabled", "datadog.logs.containercollectall" ],
-        "prefixes" : [ ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "otel_true",
-        "values" : [ ],
-        "since" : 3
-      }, {
-        "id" : "STRUCTURED_ATTRIBUTES_SET",
-        "severity" : "warning",
-        "exact" : [ ],
-        "prefixes" : [ "otel.instrumentation.common.logging.structured.attributes." ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "any",
-        "values" : [ ],
-        "since" : 3
-      }, {
-        "id" : "LOG_LEVEL_BELOW_FLOOR",
-        "severity" : "error",
-        "exact" : [ ],
-        "prefixes" : [ "logging.level." ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "below_floor",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "FLOOR_LOWERED",
-        "severity" : "error",
-        "exact" : [ "otel.oteligence.logs.floor" ],
-        "prefixes" : [ ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "below_floor",
-        "values" : [ ],
-        "since" : 1
-      }, {
-        "id" : "LOGS_EXPORTER_NOT_LOCKED",
-        "severity" : "error",
-        "exact" : [ "otel.logs.exporter" ],
-        "prefixes" : [ ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "not_exporter",
-        "values" : [ ],
-        "since" : 1
-      } ],
-      "digest" : "41053041cc1941f889f01df0607c3ba3d8790271dc348ff5bba69ba8575ccaf4"
+      "digest" : "44b3a56ac133caf3d5faf0b1e9556d46d4ab923b0ec779493c56fca93e2ed212"
     },
     "510f689f873c8ee370839e3b98c341eef6f5a5921afc8f029c7ec82fcb3d17b9" : {
       "version" : 2,
@@ -1405,8 +1007,8 @@
       } ],
       "digest" : "510f689f873c8ee370839e3b98c341eef6f5a5921afc8f029c7ec82fcb3d17b9"
     },
-    "585447873e7587d9e667f48fe96d28f5339241aa49a54cd3dcc9b7fb34e3d65f" : {
-      "version" : 4,
+    "5bdec6f9c7f934486f68d2ac02f8e6f2051318d70f552e9fdf0255b93c974a27" : {
+      "version" : 5,
       "mode" : "WARN",
       "floor" : "INFO",
       "exporter" : "otlp",
@@ -1572,6 +1174,16 @@
         "values" : [ ],
         "since" : 3
       }, {
+        "id" : "COLLECTOR_BATCH_DEPRECATED",
+        "severity" : "warning",
+        "exact" : [ "collector.pipelines.logs" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "defines_processor",
+        "values" : [ "batch", "!redaction", "!transform/pii", "!transform/exceptions", "!redaction/db", "!transform/truncate" ],
+        "since" : 5
+      }, {
         "id" : "LOG_LEVEL_BELOW_FLOOR",
         "severity" : "error",
         "exact" : [ ],
@@ -1601,8 +1213,18 @@
         "test" : "not_exporter",
         "values" : [ ],
         "since" : 1
+      }, {
+        "id" : "PROFILE_BELOW_FLOOR",
+        "severity" : "error",
+        "exact" : [ "spring.profiles.active", "spring.profiles.include" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "profile_below_floor",
+        "values" : [ "qa", "staging" ],
+        "since" : 1
       } ],
-      "digest" : "585447873e7587d9e667f48fe96d28f5339241aa49a54cd3dcc9b7fb34e3d65f"
+      "digest" : "5bdec6f9c7f934486f68d2ac02f8e6f2051318d70f552e9fdf0255b93c974a27"
     },
     "5d8be5005346200e2df4d3c24091e9f9ee1f15ab83024c3acb248c59d5ccab24" : {
       "version" : 2,
@@ -1982,12 +1604,12 @@
       } ],
       "digest" : "60c3486a4bb50c8fefd34a246ce3794537439b20a2af0ddfc25db57041e69cfa"
     },
-    "932d31ce298789f219265b073c799464a3afee517553757fb90fb8d36105f84d" : {
-      "version" : 1,
+    "7ab2f0f562e852ec7b889855b89510b4e57dc58aafa5983f2e081b2201f72115" : {
+      "version" : 5,
       "mode" : "WARN",
       "floor" : "INFO",
-      "exporter" : null,
-      "lockFree" : true,
+      "exporter" : "none",
+      "lockFree" : false,
       "rules" : [ {
         "id" : "SPRING_DEBUG",
         "severity" : "warning",
@@ -2109,8 +1731,58 @@
         "values" : [ ],
         "since" : 1
       }, {
-        "id" : "LOG_LEVEL_BELOW_FLOOR",
+        "id" : "COLLECTOR_LOGS_PROCESSOR_DROPPED",
+        "severity" : "error",
+        "exact" : [ "collector.pipelines.logs" ],
+        "prefixes" : [ "collector.pipelines.logs/" ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "keeps_processors",
+        "values" : [ "redaction", "transform/pii", "transform/exceptions", "?redaction/identifiers", "!redaction/db", "!transform/truncate" ],
+        "since" : 2
+      }, {
+        "id" : "COLLECTOR_CONFIG_INVALID",
         "severity" : "warning",
+        "exact" : [ "collector.validate" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "any",
+        "values" : [ ],
+        "since" : 2
+      }, {
+        "id" : "VENDOR_LOG_FORWARDING",
+        "severity" : "warning",
+        "exact" : [ "new.relic.application.logging.forwarding.enabled", "newrelic.config.application.logging.forwarding.enabled", "elastic.apm.log.sending", "sentry.logs.enabled", "dd.logs.enabled", "dd.logs.config.container.collect.all", "datadog.logs.enabled", "datadog.logs.containercollectall" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "otel_true",
+        "values" : [ ],
+        "since" : 3
+      }, {
+        "id" : "STRUCTURED_ATTRIBUTES_SET",
+        "severity" : "warning",
+        "exact" : [ ],
+        "prefixes" : [ "otel.instrumentation.common.logging.structured.attributes." ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "any",
+        "values" : [ ],
+        "since" : 3
+      }, {
+        "id" : "COLLECTOR_BATCH_DEPRECATED",
+        "severity" : "warning",
+        "exact" : [ "collector.pipelines.logs" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "defines_processor",
+        "values" : [ "batch", "!redaction", "!transform/pii", "!transform/exceptions", "!redaction/db", "!transform/truncate" ],
+        "since" : 5
+      }, {
+        "id" : "LOG_LEVEL_BELOW_FLOOR",
+        "severity" : "error",
         "exact" : [ ],
         "prefixes" : [ "logging.level." ],
         "suffixes" : [ ],
@@ -2118,11 +1790,31 @@
         "test" : "below_floor",
         "values" : [ ],
         "since" : 1
+      }, {
+        "id" : "FLOOR_LOWERED",
+        "severity" : "error",
+        "exact" : [ "otel.oteligence.logs.floor" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "below_floor",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "LOGS_EXPORTER_NOT_LOCKED",
+        "severity" : "error",
+        "exact" : [ "otel.logs.exporter" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "not_exporter",
+        "values" : [ ],
+        "since" : 1
       } ],
-      "digest" : "932d31ce298789f219265b073c799464a3afee517553757fb90fb8d36105f84d"
+      "digest" : "7ab2f0f562e852ec7b889855b89510b4e57dc58aafa5983f2e081b2201f72115"
     },
-    "9902b6ce5ab12a87c7c44213eb49842b297bf3246fbab859d92e977fe2eb9cae" : {
-      "version" : 4,
+    "84f40136f7b5f80bc6e75554bdc5eef97e7985f669c5e94b0fe2c3b5f33801a0" : {
+      "version" : 5,
       "mode" : "WARN",
       "floor" : "INFO",
       "exporter" : "otlp",
@@ -2288,6 +1980,16 @@
         "values" : [ ],
         "since" : 3
       }, {
+        "id" : "COLLECTOR_BATCH_DEPRECATED",
+        "severity" : "warning",
+        "exact" : [ "collector.pipelines.logs" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "defines_processor",
+        "values" : [ "batch", "!redaction", "!transform/pii", "!transform/exceptions", "!redaction/db", "!transform/truncate" ],
+        "since" : 5
+      }, {
         "id" : "LOG_LEVEL_BELOW_FLOOR",
         "severity" : "error",
         "exact" : [ ],
@@ -2317,21 +2019,150 @@
         "test" : "not_exporter",
         "values" : [ ],
         "since" : 1
-      }, {
-        "id" : "PACKAGED_LEVEL_VARIABLE",
-        "severity" : "error",
-        "exact" : [ "log.level", "app.log.level", "app.loglevel" ],
+      } ],
+      "digest" : "84f40136f7b5f80bc6e75554bdc5eef97e7985f669c5e94b0fe2c3b5f33801a0"
+    },
+    "932d31ce298789f219265b073c799464a3afee517553757fb90fb8d36105f84d" : {
+      "version" : 1,
+      "mode" : "WARN",
+      "floor" : "INFO",
+      "exporter" : null,
+      "lockFree" : true,
+      "rules" : [ {
+        "id" : "SPRING_DEBUG",
+        "severity" : "warning",
+        "exact" : [ "debug", "trace" ],
         "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "spring_set",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "LOGGING_FILE_AT_DEPLOY",
+        "severity" : "warning",
+        "exact" : [ "logging.config", "logback.configurationfile", "log4j2.configurationfile", "log4j.configurationfile", "log4j.configuration" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "any",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "LOGGERS_ENDPOINT_EXPOSED",
+        "severity" : "warning",
+        "exact" : [ "management.endpoints.web.exposure.include" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "exposes_loggers",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "LOGS_ENDPOINT_SET",
+        "severity" : "warning",
+        "exact" : [ ],
+        "prefixes" : [ "otel.exporter.otlp.logs." ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "any",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "DECLARATIVE_CONFIG",
+        "severity" : "error",
+        "exact" : [ "otel.config.file", "otel.experimental.config.file" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "any",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "AGENT_DEBUG",
+        "severity" : "error",
+        "exact" : [ "otel.javaagent.debug" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "otel_true",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "AGENT_V3_PREVIEW",
+        "severity" : "warning",
+        "exact" : [ "otel.instrumentation.common.v3.preview" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "otel_true",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "EXTENSION_POLICY_SET",
+        "severity" : "error",
+        "exact" : [ ],
+        "prefixes" : [ "otel.oteligence." ],
+        "suffixes" : [ ],
+        "except" : [ "otel.oteligence.logs.floor", "otel.oteligence.logs.state.interval", "otel.oteligence.logs.window.path", "otel.oteligence.resource.attributes", "otel.oteligence.resource.disabled.keys", "otel.oteligence.drop.health.traces", "otel.oteligence.trace.skipped.libraries" ],
+        "test" : "any",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "LOG_CAPTURE_SETTING",
+        "severity" : "warning",
+        "exact" : [ ],
+        "prefixes" : [ "otel.instrumentation.logback.appender.experimental.capture", "otel.instrumentation.log4j.appender.experimental.capture", "otel.instrumentation.logback.appender.experimental.log.attributes", "otel.instrumentation.log4j.appender.experimental.log.attributes" ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "any",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "SQL_SANITIZER_OFF",
+        "severity" : "error",
+        "exact" : [ ],
+        "prefixes" : [ ],
+        "suffixes" : [ ".statement.sanitizer.enabled", ".query.sanitization.enabled" ],
+        "except" : [ ],
+        "test" : "otel_false",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "SQL_PARAMETERS_CAPTURED",
+        "severity" : "error",
+        "exact" : [ ],
+        "prefixes" : [ ],
+        "suffixes" : [ ".experimental.capture.query.parameters" ],
+        "except" : [ ],
+        "test" : "otel_true",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "OVERRIDE_REFUSED",
+        "severity" : "warning",
+        "exact" : [ "otel.experimental.javascript.snippet", "otel.instrumentation.common.db.experimental.sqlcommenter.enabled", "otel.instrumentation.common.default.enabled", "otel.instrumentation.genai.capture.message.content", "otel.instrumentation.http.client.capture.request.headers", "otel.instrumentation.http.client.capture.response.headers", "otel.instrumentation.http.server.capture.request.headers", "otel.instrumentation.http.server.capture.response.headers", "otel.instrumentation.messaging.experimental.capture.headers", "otel.instrumentation.sanitization.url.experimental.sensitive.query.parameters", "otel.java.disabled.resource.providers", "otel.javaagent.enabled", "otel.javaagent.exclude.class.loaders", "otel.javaagent.exclude.classes", "otel.metrics.exporter", "otel.resource.disabled.keys", "otel.sdk.disabled", "otel.traces.exporter", "otel.traces.sampler" ],
+        "prefixes" : [ "otel.exporter.otlp.metrics.", "otel.exporter.otlp.traces.", "otel.exporter.prometheus." ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "any",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "LOG_LEVEL_BELOW_FLOOR",
+        "severity" : "warning",
+        "exact" : [ ],
+        "prefixes" : [ "logging.level." ],
         "suffixes" : [ ],
         "except" : [ ],
         "test" : "below_floor",
         "values" : [ ],
         "since" : 1
       } ],
-      "digest" : "9902b6ce5ab12a87c7c44213eb49842b297bf3246fbab859d92e977fe2eb9cae"
+      "digest" : "932d31ce298789f219265b073c799464a3afee517553757fb90fb8d36105f84d"
     },
-    "9a8acf2eafbfd1e263bfeb43fc056df02a150839b60fd5d62d12b244fa04950e" : {
-      "version" : 4,
+    "9a6f20564897b46c80bceddec2f11d1cf62d6c10a7f7f581d375b6b0353a0e3b" : {
+      "version" : 5,
       "mode" : "FAIL_ON_NEW",
       "floor" : "INFO",
       "exporter" : "otlp",
@@ -2497,6 +2328,16 @@
         "values" : [ ],
         "since" : 3
       }, {
+        "id" : "COLLECTOR_BATCH_DEPRECATED",
+        "severity" : "warning",
+        "exact" : [ "collector.pipelines.logs" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "defines_processor",
+        "values" : [ "batch", "!redaction", "!transform/pii", "!transform/exceptions", "!redaction/db", "!transform/truncate" ],
+        "since" : 5
+      }, {
         "id" : "LOG_LEVEL_BELOW_FLOOR",
         "severity" : "error",
         "exact" : [ ],
@@ -2526,21 +2367,11 @@
         "test" : "not_exporter",
         "values" : [ ],
         "since" : 1
-      }, {
-        "id" : "ENDPOINT_NOT_LISTED",
-        "severity" : "error",
-        "exact" : [ "otel.exporter.otlp.endpoint", "otel.exporter.otlp.traces.endpoint", "otel.exporter.otlp.metrics.endpoint", "otel.exporter.otlp.logs.endpoint", "otel.exporter.zipkin.endpoint" ],
-        "prefixes" : [ ],
-        "suffixes" : [ ],
-        "except" : [ ],
-        "test" : "not_listed",
-        "values" : [ "http://otel-collector:4317", "https://kit.example:4317" ],
-        "since" : 4
       } ],
-      "digest" : "9a8acf2eafbfd1e263bfeb43fc056df02a150839b60fd5d62d12b244fa04950e"
+      "digest" : "9a6f20564897b46c80bceddec2f11d1cf62d6c10a7f7f581d375b6b0353a0e3b"
     },
-    "a46fe9378dec4b4e9f6f349a1cd0b70778d7437faac301a8c240d3f36d1367a7" : {
-      "version" : 4,
+    "ae71e454b2b9f0361d442bdbca931fd60d0356336b79a9207725d52c5dbee405" : {
+      "version" : 5,
       "mode" : "WARN",
       "floor" : "INFO",
       "exporter" : "otlp",
@@ -2706,6 +2537,235 @@
         "values" : [ ],
         "since" : 3
       }, {
+        "id" : "COLLECTOR_BATCH_DEPRECATED",
+        "severity" : "warning",
+        "exact" : [ "collector.pipelines.logs" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "defines_processor",
+        "values" : [ "batch", "!redaction", "!transform/pii", "!transform/exceptions", "!redaction/db", "!transform/truncate" ],
+        "since" : 5
+      }, {
+        "id" : "LOG_LEVEL_BELOW_FLOOR",
+        "severity" : "error",
+        "exact" : [ ],
+        "prefixes" : [ "logging.level." ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "below_floor",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "FLOOR_LOWERED",
+        "severity" : "error",
+        "exact" : [ "otel.oteligence.logs.floor" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "below_floor",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "LOGS_EXPORTER_NOT_LOCKED",
+        "severity" : "error",
+        "exact" : [ "otel.logs.exporter" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "not_exporter",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "PACKAGED_LEVEL_VARIABLE",
+        "severity" : "error",
+        "exact" : [ "log.level", "app.log.level", "app.loglevel" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "below_floor",
+        "values" : [ ],
+        "since" : 1
+      } ],
+      "digest" : "ae71e454b2b9f0361d442bdbca931fd60d0356336b79a9207725d52c5dbee405"
+    },
+    "b84a6cc4ff18a2f6d59642757425d3467108b6ad23965b43353b9af56c8770f8" : {
+      "version" : 5,
+      "mode" : "WARN",
+      "floor" : "INFO",
+      "exporter" : "otlp",
+      "lockFree" : false,
+      "rules" : [ {
+        "id" : "SPRING_DEBUG",
+        "severity" : "warning",
+        "exact" : [ "debug", "trace" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "spring_set",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "LOGGING_FILE_AT_DEPLOY",
+        "severity" : "warning",
+        "exact" : [ "logging.config", "logback.configurationfile", "log4j2.configurationfile", "log4j.configurationfile", "log4j.configuration" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "any",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "LOGGERS_ENDPOINT_EXPOSED",
+        "severity" : "warning",
+        "exact" : [ "management.endpoints.web.exposure.include" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "exposes_loggers",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "LOGS_ENDPOINT_SET",
+        "severity" : "warning",
+        "exact" : [ ],
+        "prefixes" : [ "otel.exporter.otlp.logs." ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "any",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "DECLARATIVE_CONFIG",
+        "severity" : "error",
+        "exact" : [ "otel.config.file", "otel.experimental.config.file" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "any",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "AGENT_DEBUG",
+        "severity" : "error",
+        "exact" : [ "otel.javaagent.debug" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "otel_true",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "AGENT_V3_PREVIEW",
+        "severity" : "warning",
+        "exact" : [ "otel.instrumentation.common.v3.preview" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "otel_true",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "EXTENSION_POLICY_SET",
+        "severity" : "error",
+        "exact" : [ ],
+        "prefixes" : [ "otel.oteligence." ],
+        "suffixes" : [ ],
+        "except" : [ "otel.oteligence.logs.floor", "otel.oteligence.logs.state.interval", "otel.oteligence.logs.window.path", "otel.oteligence.resource.attributes", "otel.oteligence.resource.disabled.keys", "otel.oteligence.drop.health.traces", "otel.oteligence.trace.skipped.libraries" ],
+        "test" : "any",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "LOG_CAPTURE_SETTING",
+        "severity" : "warning",
+        "exact" : [ ],
+        "prefixes" : [ "otel.instrumentation.logback.appender.experimental.capture", "otel.instrumentation.log4j.appender.experimental.capture", "otel.instrumentation.logback.appender.experimental.log.attributes", "otel.instrumentation.log4j.appender.experimental.log.attributes" ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "any",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "SQL_SANITIZER_OFF",
+        "severity" : "error",
+        "exact" : [ ],
+        "prefixes" : [ ],
+        "suffixes" : [ ".statement.sanitizer.enabled", ".query.sanitization.enabled" ],
+        "except" : [ ],
+        "test" : "otel_false",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "SQL_PARAMETERS_CAPTURED",
+        "severity" : "error",
+        "exact" : [ ],
+        "prefixes" : [ ],
+        "suffixes" : [ ".experimental.capture.query.parameters" ],
+        "except" : [ ],
+        "test" : "otel_true",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "OVERRIDE_REFUSED",
+        "severity" : "warning",
+        "exact" : [ "otel.experimental.javascript.snippet", "otel.instrumentation.common.db.experimental.sqlcommenter.enabled", "otel.instrumentation.common.default.enabled", "otel.instrumentation.genai.capture.message.content", "otel.instrumentation.http.client.capture.request.headers", "otel.instrumentation.http.client.capture.response.headers", "otel.instrumentation.http.server.capture.request.headers", "otel.instrumentation.http.server.capture.response.headers", "otel.instrumentation.messaging.experimental.capture.headers", "otel.instrumentation.sanitization.url.experimental.sensitive.query.parameters", "otel.java.disabled.resource.providers", "otel.javaagent.enabled", "otel.javaagent.exclude.class.loaders", "otel.javaagent.exclude.classes", "otel.metrics.exporter", "otel.resource.disabled.keys", "otel.sdk.disabled", "otel.traces.exporter", "otel.traces.sampler" ],
+        "prefixes" : [ "otel.exporter.otlp.metrics.", "otel.exporter.otlp.traces.", "otel.exporter.prometheus." ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "any",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "COLLECTOR_LOGS_PROCESSOR_DROPPED",
+        "severity" : "error",
+        "exact" : [ "collector.pipelines.logs" ],
+        "prefixes" : [ "collector.pipelines.logs/" ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "keeps_processors",
+        "values" : [ "redaction", "transform/pii", "transform/exceptions", "?redaction/identifiers", "!redaction/db", "!transform/truncate" ],
+        "since" : 2
+      }, {
+        "id" : "COLLECTOR_CONFIG_INVALID",
+        "severity" : "warning",
+        "exact" : [ "collector.validate" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "any",
+        "values" : [ ],
+        "since" : 2
+      }, {
+        "id" : "VENDOR_LOG_FORWARDING",
+        "severity" : "warning",
+        "exact" : [ "new.relic.application.logging.forwarding.enabled", "newrelic.config.application.logging.forwarding.enabled", "elastic.apm.log.sending", "sentry.logs.enabled", "dd.logs.enabled", "dd.logs.config.container.collect.all", "datadog.logs.enabled", "datadog.logs.containercollectall" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "otel_true",
+        "values" : [ ],
+        "since" : 3
+      }, {
+        "id" : "STRUCTURED_ATTRIBUTES_SET",
+        "severity" : "warning",
+        "exact" : [ ],
+        "prefixes" : [ "otel.instrumentation.common.logging.structured.attributes." ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "any",
+        "values" : [ ],
+        "since" : 3
+      }, {
+        "id" : "COLLECTOR_BATCH_DEPRECATED",
+        "severity" : "warning",
+        "exact" : [ "collector.pipelines.logs" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "defines_processor",
+        "values" : [ "batch", "!redaction", "!transform/pii", "!transform/exceptions", "!redaction/db", "!transform/truncate" ],
+        "since" : 5
+      }, {
         "id" : "LOG_LEVEL_BELOW_FLOOR",
         "severity" : "error",
         "exact" : [ ],
@@ -2743,10 +2803,10 @@
         "suffixes" : [ ],
         "except" : [ ],
         "test" : "profile_below_floor",
-        "values" : [ "qa", "staging" ],
+        "values" : [ "dev" ],
         "since" : 1
       } ],
-      "digest" : "a46fe9378dec4b4e9f6f349a1cd0b70778d7437faac301a8c240d3f36d1367a7"
+      "digest" : "b84a6cc4ff18a2f6d59642757425d3467108b6ad23965b43353b9af56c8770f8"
     },
     "ba65dbaee520636d6ff802eb03806fc1c54e17f1633fb8c29d343f2514fcbcab" : {
       "version" : 4,
@@ -2927,10 +2987,10 @@
       } ],
       "digest" : "ba65dbaee520636d6ff802eb03806fc1c54e17f1633fb8c29d343f2514fcbcab"
     },
-    "f74f5fb0a57c2b17e32fb09fa45f21e322344f9e44f78a58baccee92ed338702" : {
-      "version" : 4,
-      "mode" : "WARN",
-      "floor" : "WARN",
+    "e549ac80d43572378978b5e44d1bedce1ee12b06f646ca298fb654771806c795" : {
+      "version" : 5,
+      "mode" : "FAIL_ON_NEW",
+      "floor" : "INFO",
       "exporter" : "otlp",
       "lockFree" : false,
       "rules" : [ {
@@ -3094,6 +3154,16 @@
         "values" : [ ],
         "since" : 3
       }, {
+        "id" : "COLLECTOR_BATCH_DEPRECATED",
+        "severity" : "warning",
+        "exact" : [ "collector.pipelines.logs" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "defines_processor",
+        "values" : [ "batch", "!redaction", "!transform/pii", "!transform/exceptions", "!redaction/db", "!transform/truncate" ],
+        "since" : 5
+      }, {
         "id" : "LOG_LEVEL_BELOW_FLOOR",
         "severity" : "error",
         "exact" : [ ],
@@ -3123,13 +3193,242 @@
         "test" : "not_exporter",
         "values" : [ ],
         "since" : 1
+      }, {
+        "id" : "ENDPOINT_NOT_LISTED",
+        "severity" : "error",
+        "exact" : [ "otel.exporter.otlp.endpoint", "otel.exporter.otlp.traces.endpoint", "otel.exporter.otlp.metrics.endpoint", "otel.exporter.otlp.logs.endpoint", "otel.exporter.zipkin.endpoint" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "not_listed",
+        "values" : [ "http://otel-collector:4317", "https://kit.example:4317" ],
+        "since" : 4
       } ],
-      "digest" : "f74f5fb0a57c2b17e32fb09fa45f21e322344f9e44f78a58baccee92ed338702"
+      "digest" : "e549ac80d43572378978b5e44d1bedce1ee12b06f646ca298fb654771806c795"
+    },
+    "fa254380cc787eb6808055e8d210e2364de39ecbda2272f5916b86ae0b0a14fa" : {
+      "version" : 5,
+      "mode" : "FAIL_ON_NEW",
+      "floor" : "INFO",
+      "exporter" : "otlp",
+      "lockFree" : false,
+      "rules" : [ {
+        "id" : "SPRING_DEBUG",
+        "severity" : "warning",
+        "exact" : [ "debug", "trace" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "spring_set",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "LOGGING_FILE_AT_DEPLOY",
+        "severity" : "warning",
+        "exact" : [ "logging.config", "logback.configurationfile", "log4j2.configurationfile", "log4j.configurationfile", "log4j.configuration" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "any",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "LOGGERS_ENDPOINT_EXPOSED",
+        "severity" : "warning",
+        "exact" : [ "management.endpoints.web.exposure.include" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "exposes_loggers",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "LOGS_ENDPOINT_SET",
+        "severity" : "warning",
+        "exact" : [ ],
+        "prefixes" : [ "otel.exporter.otlp.logs." ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "any",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "DECLARATIVE_CONFIG",
+        "severity" : "error",
+        "exact" : [ "otel.config.file", "otel.experimental.config.file" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "any",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "AGENT_DEBUG",
+        "severity" : "error",
+        "exact" : [ "otel.javaagent.debug" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "otel_true",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "AGENT_V3_PREVIEW",
+        "severity" : "warning",
+        "exact" : [ "otel.instrumentation.common.v3.preview" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "otel_true",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "EXTENSION_POLICY_SET",
+        "severity" : "error",
+        "exact" : [ ],
+        "prefixes" : [ "otel.oteligence." ],
+        "suffixes" : [ ],
+        "except" : [ "otel.oteligence.logs.floor", "otel.oteligence.logs.state.interval", "otel.oteligence.logs.window.path", "otel.oteligence.resource.attributes", "otel.oteligence.resource.disabled.keys", "otel.oteligence.drop.health.traces", "otel.oteligence.trace.skipped.libraries" ],
+        "test" : "any",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "LOG_CAPTURE_SETTING",
+        "severity" : "warning",
+        "exact" : [ ],
+        "prefixes" : [ "otel.instrumentation.logback.appender.experimental.capture", "otel.instrumentation.log4j.appender.experimental.capture", "otel.instrumentation.logback.appender.experimental.log.attributes", "otel.instrumentation.log4j.appender.experimental.log.attributes" ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "any",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "SQL_SANITIZER_OFF",
+        "severity" : "error",
+        "exact" : [ ],
+        "prefixes" : [ ],
+        "suffixes" : [ ".statement.sanitizer.enabled", ".query.sanitization.enabled" ],
+        "except" : [ ],
+        "test" : "otel_false",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "SQL_PARAMETERS_CAPTURED",
+        "severity" : "error",
+        "exact" : [ ],
+        "prefixes" : [ ],
+        "suffixes" : [ ".experimental.capture.query.parameters" ],
+        "except" : [ ],
+        "test" : "otel_true",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "OVERRIDE_REFUSED",
+        "severity" : "warning",
+        "exact" : [ "otel.experimental.javascript.snippet", "otel.instrumentation.common.db.experimental.sqlcommenter.enabled", "otel.instrumentation.common.default.enabled", "otel.instrumentation.genai.capture.message.content", "otel.instrumentation.http.client.capture.request.headers", "otel.instrumentation.http.client.capture.response.headers", "otel.instrumentation.http.server.capture.request.headers", "otel.instrumentation.http.server.capture.response.headers", "otel.instrumentation.messaging.experimental.capture.headers", "otel.instrumentation.sanitization.url.experimental.sensitive.query.parameters", "otel.java.disabled.resource.providers", "otel.javaagent.enabled", "otel.javaagent.exclude.class.loaders", "otel.javaagent.exclude.classes", "otel.metrics.exporter", "otel.resource.disabled.keys", "otel.sdk.disabled", "otel.traces.exporter", "otel.traces.sampler" ],
+        "prefixes" : [ "otel.exporter.otlp.metrics.", "otel.exporter.otlp.traces.", "otel.exporter.prometheus." ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "any",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "COLLECTOR_LOGS_PROCESSOR_DROPPED",
+        "severity" : "error",
+        "exact" : [ "collector.pipelines.logs" ],
+        "prefixes" : [ "collector.pipelines.logs/" ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "keeps_processors",
+        "values" : [ "redaction", "transform/pii", "transform/exceptions", "?redaction/identifiers", "!redaction/db", "!transform/truncate" ],
+        "since" : 2
+      }, {
+        "id" : "COLLECTOR_CONFIG_INVALID",
+        "severity" : "warning",
+        "exact" : [ "collector.validate" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "any",
+        "values" : [ ],
+        "since" : 2
+      }, {
+        "id" : "VENDOR_LOG_FORWARDING",
+        "severity" : "warning",
+        "exact" : [ "new.relic.application.logging.forwarding.enabled", "newrelic.config.application.logging.forwarding.enabled", "elastic.apm.log.sending", "sentry.logs.enabled", "dd.logs.enabled", "dd.logs.config.container.collect.all", "datadog.logs.enabled", "datadog.logs.containercollectall" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "otel_true",
+        "values" : [ ],
+        "since" : 3
+      }, {
+        "id" : "STRUCTURED_ATTRIBUTES_SET",
+        "severity" : "warning",
+        "exact" : [ ],
+        "prefixes" : [ "otel.instrumentation.common.logging.structured.attributes." ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "any",
+        "values" : [ ],
+        "since" : 3
+      }, {
+        "id" : "COLLECTOR_BATCH_DEPRECATED",
+        "severity" : "warning",
+        "exact" : [ "collector.pipelines.logs" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "defines_processor",
+        "values" : [ "batch", "!redaction", "!transform/pii", "!transform/exceptions", "!redaction/db", "!transform/truncate" ],
+        "since" : 5
+      }, {
+        "id" : "LOG_LEVEL_BELOW_FLOOR",
+        "severity" : "error",
+        "exact" : [ ],
+        "prefixes" : [ "logging.level." ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "below_floor",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "FLOOR_LOWERED",
+        "severity" : "error",
+        "exact" : [ "otel.oteligence.logs.floor" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "below_floor",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "LOGS_EXPORTER_NOT_LOCKED",
+        "severity" : "error",
+        "exact" : [ "otel.logs.exporter" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "not_exporter",
+        "values" : [ ],
+        "since" : 1
+      }, {
+        "id" : "ENDPOINT_NOT_LISTED",
+        "severity" : "error",
+        "exact" : [ "otel.exporter.otlp.endpoint", "otel.exporter.otlp.traces.endpoint", "otel.exporter.otlp.metrics.endpoint", "otel.exporter.otlp.logs.endpoint", "otel.exporter.zipkin.endpoint" ],
+        "prefixes" : [ ],
+        "suffixes" : [ ],
+        "except" : [ ],
+        "test" : "not_listed",
+        "values" : [ "http://otel-collector:4317", "https://c.acme.example:4317" ],
+        "since" : 4
+      } ],
+      "digest" : "fa254380cc787eb6808055e8d210e2364de39ecbda2272f5916b86ae0b0a14fa"
     }
   },
   "cases" : [ {
     "name" : "root at DEBUG under an INFO floor is a finding; a logger at INFO is not",
-    "ruleSet" : "0e1576fd6158a2ed9ebadd08998fe33122f0c40c4d74fc70e0573c77337ee226",
+    "ruleSet" : "9a6f20564897b46c80bceddec2f11d1cf62d6c10a7f7f581d375b6b0353a0e3b",
     "lock" : {
       "floor" : "INFO",
       "production" : true
@@ -3154,7 +3453,7 @@
     } ]
   }, {
     "name" : "the bundle's own start command and identity settings are clean",
-    "ruleSet" : "585447873e7587d9e667f48fe96d28f5339241aa49a54cd3dcc9b7fb34e3d65f",
+    "ruleSet" : "84f40136f7b5f80bc6e75554bdc5eef97e7985f669c5e94b0fe2c3b5f33801a0",
     "lock" : {
       "floor" : "INFO"
     },
@@ -3192,7 +3491,7 @@
     "findings" : [ ]
   }, {
     "name" : "a deployment may raise the floor and may not lower it or set the extension's own policy",
-    "ruleSet" : "585447873e7587d9e667f48fe96d28f5339241aa49a54cd3dcc9b7fb34e3d65f",
+    "ruleSet" : "84f40136f7b5f80bc6e75554bdc5eef97e7985f669c5e94b0fe2c3b5f33801a0",
     "lock" : {
       "floor" : "INFO"
     },
@@ -3227,7 +3526,7 @@
     } ]
   }, {
     "name" : "debug switches: Spring's, a bare flag, and the agent's",
-    "ruleSet" : "585447873e7587d9e667f48fe96d28f5339241aa49a54cd3dcc9b7fb34e3d65f",
+    "ruleSet" : "84f40136f7b5f80bc6e75554bdc5eef97e7985f669c5e94b0fe2c3b5f33801a0",
     "lock" : {
       "floor" : "INFO"
     },
@@ -3273,7 +3572,7 @@
     } ]
   }, {
     "name" : "a declarative config file, a logging file chosen at deploy and a logs endpoint",
-    "ruleSet" : "585447873e7587d9e667f48fe96d28f5339241aa49a54cd3dcc9b7fb34e3d65f",
+    "ruleSet" : "84f40136f7b5f80bc6e75554bdc5eef97e7985f669c5e94b0fe2c3b5f33801a0",
     "lock" : {
       "floor" : "INFO"
     },
@@ -3314,7 +3613,7 @@
     } ]
   }, {
     "name" : "a logs exporter other than the lock's; none is the safe direction",
-    "ruleSet" : "585447873e7587d9e667f48fe96d28f5339241aa49a54cd3dcc9b7fb34e3d65f",
+    "ruleSet" : "84f40136f7b5f80bc6e75554bdc5eef97e7985f669c5e94b0fe2c3b5f33801a0",
     "lock" : {
       "floor" : "INFO"
     },
@@ -3343,7 +3642,7 @@
     } ]
   }, {
     "name" : "the loggers endpoint exposed",
-    "ruleSet" : "585447873e7587d9e667f48fe96d28f5339241aa49a54cd3dcc9b7fb34e3d65f",
+    "ruleSet" : "84f40136f7b5f80bc6e75554bdc5eef97e7985f669c5e94b0fe2c3b5f33801a0",
     "lock" : {
       "floor" : "INFO"
     },
@@ -3367,7 +3666,7 @@
     } ]
   }, {
     "name" : "SQL sanitization off and query parameters captured",
-    "ruleSet" : "585447873e7587d9e667f48fe96d28f5339241aa49a54cd3dcc9b7fb34e3d65f",
+    "ruleSet" : "84f40136f7b5f80bc6e75554bdc5eef97e7985f669c5e94b0fe2c3b5f33801a0",
     "lock" : {
       "floor" : "INFO"
     },
@@ -3402,7 +3701,7 @@
     } ]
   }, {
     "name" : "settings the overrides refuse, set at deploy",
-    "ruleSet" : "585447873e7587d9e667f48fe96d28f5339241aa49a54cd3dcc9b7fb34e3d65f",
+    "ruleSet" : "84f40136f7b5f80bc6e75554bdc5eef97e7985f669c5e94b0fe2c3b5f33801a0",
     "lock" : {
       "floor" : "INFO"
     },
@@ -3432,7 +3731,7 @@
     } ]
   }, {
     "name" : "a variable a packaged file reads its level from, and an active profile whose packaged level is below the floor",
-    "ruleSet" : "180c3a7889f027d00bab3b31b3927a293398e81b3554844dd5c5c3330bb0c8c8",
+    "ruleSet" : "44b3a56ac133caf3d5faf0b1e9556d46d4ab923b0ec779493c56fca93e2ed212",
     "lock" : {
       "floor" : "INFO"
     },
@@ -3505,7 +3804,7 @@
     } ]
   }, {
     "name" : "a level written as a variable is not a level",
-    "ruleSet" : "585447873e7587d9e667f48fe96d28f5339241aa49a54cd3dcc9b7fb34e3d65f",
+    "ruleSet" : "84f40136f7b5f80bc6e75554bdc5eef97e7985f669c5e94b0fe2c3b5f33801a0",
     "lock" : {
       "floor" : "INFO"
     },
@@ -3518,7 +3817,7 @@
     "findings" : [ ]
   }, {
     "name" : "a negated or combined profile gives no profile rule; a list of profiles does",
-    "ruleSet" : "a46fe9378dec4b4e9f6f349a1cd0b70778d7437faac301a8c240d3f36d1367a7",
+    "ruleSet" : "5bdec6f9c7f934486f68d2ac02f8e6f2051318d70f552e9fdf0255b93c974a27",
     "lock" : {
       "floor" : "INFO"
     },
@@ -3576,7 +3875,7 @@
     } ]
   }, {
     "name" : "booleans read as the agent and Spring Boot read them",
-    "ruleSet" : "585447873e7587d9e667f48fe96d28f5339241aa49a54cd3dcc9b7fb34e3d65f",
+    "ruleSet" : "84f40136f7b5f80bc6e75554bdc5eef97e7985f669c5e94b0fe2c3b5f33801a0",
     "lock" : {
       "floor" : "INFO"
     },
@@ -3663,7 +3962,7 @@
     } ]
   }, {
     "name" : "a placeholder passes no test but presence",
-    "ruleSet" : "585447873e7587d9e667f48fe96d28f5339241aa49a54cd3dcc9b7fb34e3d65f",
+    "ruleSet" : "84f40136f7b5f80bc6e75554bdc5eef97e7985f669c5e94b0fe2c3b5f33801a0",
     "lock" : {
       "floor" : "INFO"
     },
@@ -3707,7 +4006,7 @@
     } ]
   }, {
     "name" : "the loggers endpoint exposed by a wildcard or in a spaced list",
-    "ruleSet" : "585447873e7587d9e667f48fe96d28f5339241aa49a54cd3dcc9b7fb34e3d65f",
+    "ruleSet" : "84f40136f7b5f80bc6e75554bdc5eef97e7985f669c5e94b0fe2c3b5f33801a0",
     "lock" : {
       "floor" : "INFO"
     },
@@ -3742,7 +4041,7 @@
     } ]
   }, {
     "name" : "levels in any case; WARNING is WARN; OFF is above every floor and ALL below it",
-    "ruleSet" : "585447873e7587d9e667f48fe96d28f5339241aa49a54cd3dcc9b7fb34e3d65f",
+    "ruleSet" : "84f40136f7b5f80bc6e75554bdc5eef97e7985f669c5e94b0fe2c3b5f33801a0",
     "lock" : {
       "floor" : "INFO"
     },
@@ -3798,7 +4097,7 @@
     } ]
   }, {
     "name" : "an included profile, the agent preview switch, the other logging files and the experimental config file",
-    "ruleSet" : "3bc55caafba273e045b40215ad047fe0e1bf14d445e88dbc8029d2fb1e06a9c7",
+    "ruleSet" : "b84a6cc4ff18a2f6d59642757425d3467108b6ad23965b43353b9af56c8770f8",
     "lock" : {
       "floor" : "INFO"
     },
@@ -3891,7 +4190,7 @@
     } ]
   }, {
     "name" : "the URL redaction a deployment may not loosen",
-    "ruleSet" : "585447873e7587d9e667f48fe96d28f5339241aa49a54cd3dcc9b7fb34e3d65f",
+    "ruleSet" : "84f40136f7b5f80bc6e75554bdc5eef97e7985f669c5e94b0fe2c3b5f33801a0",
     "lock" : {
       "floor" : "INFO"
     },
@@ -3910,7 +4209,7 @@
     } ]
   }, {
     "name" : "one setting read twice at one place is one finding",
-    "ruleSet" : "585447873e7587d9e667f48fe96d28f5339241aa49a54cd3dcc9b7fb34e3d65f",
+    "ruleSet" : "84f40136f7b5f80bc6e75554bdc5eef97e7985f669c5e94b0fe2c3b5f33801a0",
     "lock" : {
       "floor" : "INFO"
     },
@@ -3945,7 +4244,7 @@
     } ]
   }, {
     "name" : "a WARN floor: INFO is below it, and a deployment may not lower the floor to INFO",
-    "ruleSet" : "f74f5fb0a57c2b17e32fb09fa45f21e322344f9e44f78a58baccee92ed338702",
+    "ruleSet" : "0d4d51607dffb5a8b959ca72ae57dff95a739174f7f4f287660252e543ad1149",
     "lock" : {
       "floor" : "WARN"
     },
@@ -3985,7 +4284,7 @@
     } ]
   }, {
     "name" : "export none: the otlp exporter is not the lock's, and none is",
-    "ruleSet" : "41053041cc1941f889f01df0607c3ba3d8790271dc348ff5bba69ba8575ccaf4",
+    "ruleSet" : "7ab2f0f562e852ec7b889855b89510b4e57dc58aafa5983f2e081b2201f72115",
     "lock" : {
       "floor" : "INFO",
       "export" : "none"
@@ -4010,7 +4309,7 @@
     } ]
   }, {
     "name" : "every template syntax is a placeholder; a list test reads the elements of a list holding one",
-    "ruleSet" : "585447873e7587d9e667f48fe96d28f5339241aa49a54cd3dcc9b7fb34e3d65f",
+    "ruleSet" : "84f40136f7b5f80bc6e75554bdc5eef97e7985f669c5e94b0fe2c3b5f33801a0",
     "lock" : {
       "floor" : "INFO"
     },
@@ -4054,7 +4353,7 @@
     } ]
   }, {
     "name" : "a profile list holding a placeholder is read for its other profiles",
-    "ruleSet" : "3bc55caafba273e045b40215ad047fe0e1bf14d445e88dbc8029d2fb1e06a9c7",
+    "ruleSet" : "b84a6cc4ff18a2f6d59642757425d3467108b6ad23965b43353b9af56c8770f8",
     "lock" : {
       "floor" : "INFO"
     },
@@ -4086,7 +4385,7 @@
     } ]
   }, {
     "name" : "a name outside the finding shape is still judged, under a name a finding can carry",
-    "ruleSet" : "585447873e7587d9e667f48fe96d28f5339241aa49a54cd3dcc9b7fb34e3d65f",
+    "ruleSet" : "84f40136f7b5f80bc6e75554bdc5eef97e7985f669c5e94b0fe2c3b5f33801a0",
     "lock" : {
       "floor" : "INFO"
     },
@@ -4127,7 +4426,7 @@
     } ]
   }, {
     "name" : "a packaged variable with a dash is matched in Spring's environment form too",
-    "ruleSet" : "9902b6ce5ab12a87c7c44213eb49842b297bf3246fbab859d92e977fe2eb9cae",
+    "ruleSet" : "ae71e454b2b9f0361d442bdbca931fd60d0356336b79a9207725d52c5dbee405",
     "lock" : {
       "floor" : "INFO"
     },
@@ -4176,7 +4475,7 @@
     } ]
   }, {
     "name" : "Log4j2's attribute capture and the query sanitizer's other spelling",
-    "ruleSet" : "585447873e7587d9e667f48fe96d28f5339241aa49a54cd3dcc9b7fb34e3d65f",
+    "ruleSet" : "84f40136f7b5f80bc6e75554bdc5eef97e7985f669c5e94b0fe2c3b5f33801a0",
     "lock" : {
       "floor" : "INFO"
     },
@@ -4217,7 +4516,7 @@
     } ]
   }, {
     "name" : "a cloud-platform gate on a packaged level names no profile",
-    "ruleSet" : "34cadc6dd47395992811f026652daf1314db399aa51c9e284103a4d6e4ccf5a7",
+    "ruleSet" : "298762a047531e31ca4cae1ca653185f8c0d1ced3f10aa6dc73edbc170b417a9",
     "lock" : {
       "floor" : "INFO"
     },
@@ -4254,7 +4553,7 @@
     } ]
   }, {
     "name" : "lock-free: a level below INFO warns and the floor itself is not a finding",
-    "ruleSet" : "ba65dbaee520636d6ff802eb03806fc1c54e17f1633fb8c29d343f2514fcbcab",
+    "ruleSet" : "347407642ec6bff8bbd7bc59dc607bafaa14adbb8248aa74a9fb918d44458586",
     "lockFree" : true,
     "settings" : [ {
       "name" : "LOGGING_LEVEL_ROOT",
@@ -4276,16 +4575,16 @@
     } ]
   }, {
     "name" : "collector: the generated logs pipeline keeps its processors; without redaction it is an error",
-    "ruleSet" : "ba65dbaee520636d6ff802eb03806fc1c54e17f1633fb8c29d343f2514fcbcab",
+    "ruleSet" : "347407642ec6bff8bbd7bc59dc607bafaa14adbb8248aa74a9fb918d44458586",
     "lockFree" : true,
     "settings" : [ {
       "name" : "collector.pipelines.logs",
-      "value" : "memory_limiter,resource,attributes,redaction/identifiers,redaction,transform/pii,transform/exceptions,batch|memory_limiter,resource,attributes,redaction/identifiers,redaction,redaction/db,transform/truncate,transform/pii,transform/exceptions,tail_sampling,batch",
+      "value" : "memory_limiter,resource,attributes,redaction/identifiers,redaction,transform/pii,transform/exceptions|memory_limiter,resource,attributes,redaction/identifiers,redaction,redaction/db,transform/truncate,transform/pii,transform/exceptions,tail_sampling",
       "path" : "deploy/collector-config.yaml",
       "line" : 398
     }, {
       "name" : "collector.pipelines.logs",
-      "value" : "memory_limiter,resource,attributes,redaction/identifiers,transform/pii,transform/exceptions,batch|memory_limiter,resource,attributes,redaction/identifiers,redaction,redaction/db,transform/truncate,transform/pii,transform/exceptions,tail_sampling,batch",
+      "value" : "memory_limiter,resource,attributes,redaction/identifiers,transform/pii,transform/exceptions|memory_limiter,resource,attributes,redaction/identifiers,redaction,redaction/db,transform/truncate,transform/pii,transform/exceptions,tail_sampling",
       "path" : "deploy/collector-dropped.yaml",
       "line" : 398
     } ],
@@ -4298,21 +4597,21 @@
     } ]
   }, {
     "name" : "collector: each kept processor missing alone is a finding, and redaction gone from the definitions too",
-    "ruleSet" : "ba65dbaee520636d6ff802eb03806fc1c54e17f1633fb8c29d343f2514fcbcab",
+    "ruleSet" : "347407642ec6bff8bbd7bc59dc607bafaa14adbb8248aa74a9fb918d44458586",
     "lockFree" : true,
     "settings" : [ {
       "name" : "collector.pipelines.logs",
-      "value" : "memory_limiter,resource,attributes,redaction/identifiers,redaction,transform/exceptions,batch|memory_limiter,resource,attributes,redaction/identifiers,redaction,redaction/db,transform/truncate,transform/pii,transform/exceptions,tail_sampling,batch",
+      "value" : "memory_limiter,resource,attributes,redaction/identifiers,redaction,transform/exceptions|memory_limiter,resource,attributes,redaction/identifiers,redaction,redaction/db,transform/truncate,transform/pii,transform/exceptions,tail_sampling",
       "path" : "a.yaml",
       "line" : 1
     }, {
       "name" : "collector.pipelines.logs",
-      "value" : "memory_limiter,resource,attributes,redaction/identifiers,redaction,transform/pii,batch|memory_limiter,resource,attributes,redaction/identifiers,redaction,redaction/db,transform/truncate,transform/pii,transform/exceptions,tail_sampling,batch",
+      "value" : "memory_limiter,resource,attributes,redaction/identifiers,redaction,transform/pii|memory_limiter,resource,attributes,redaction/identifiers,redaction,redaction/db,transform/truncate,transform/pii,transform/exceptions,tail_sampling",
       "path" : "a.yaml",
       "line" : 2
     }, {
       "name" : "collector.pipelines.logs",
-      "value" : "memory_limiter,resource,attributes,redaction/identifiers,transform/pii,transform/exceptions,batch|memory_limiter,resource,attributes,redaction/identifiers,redaction/db,transform/truncate,transform/pii,transform/exceptions,tail_sampling,batch",
+      "value" : "memory_limiter,resource,attributes,redaction/identifiers,transform/pii,transform/exceptions|memory_limiter,resource,attributes,redaction/identifiers,redaction/db,transform/truncate,transform/pii,transform/exceptions,tail_sampling",
       "path" : "a.yaml",
       "line" : 3
     } ],
@@ -4337,16 +4636,16 @@
     } ]
   }, {
     "name" : "collector: identifier hashing is kept only where the configuration defines it",
-    "ruleSet" : "ba65dbaee520636d6ff802eb03806fc1c54e17f1633fb8c29d343f2514fcbcab",
+    "ruleSet" : "347407642ec6bff8bbd7bc59dc607bafaa14adbb8248aa74a9fb918d44458586",
     "lockFree" : true,
     "settings" : [ {
       "name" : "collector.pipelines.logs",
-      "value" : "memory_limiter,resource,attributes,redaction,transform/pii,transform/exceptions,batch|memory_limiter,resource,attributes,redaction,redaction/db,transform/truncate,transform/pii,transform/exceptions,tail_sampling,batch",
+      "value" : "memory_limiter,resource,attributes,redaction,transform/pii,transform/exceptions|memory_limiter,resource,attributes,redaction,redaction/db,transform/truncate,transform/pii,transform/exceptions,tail_sampling",
       "path" : "a.yaml",
       "line" : 1
     }, {
       "name" : "collector.pipelines.logs",
-      "value" : "memory_limiter,resource,attributes,redaction,transform/pii,transform/exceptions,batch|memory_limiter,resource,attributes,redaction/identifiers,redaction,redaction/db,transform/truncate,transform/pii,transform/exceptions,tail_sampling,batch",
+      "value" : "memory_limiter,resource,attributes,redaction,transform/pii,transform/exceptions|memory_limiter,resource,attributes,redaction/identifiers,redaction,redaction/db,transform/truncate,transform/pii,transform/exceptions,tail_sampling",
       "path" : "a.yaml",
       "line" : 2
     } ],
@@ -4359,7 +4658,7 @@
     } ]
   }, {
     "name" : "collector: the front tier, a collector of the customer's own and one governed name alone pass",
-    "ruleSet" : "ba65dbaee520636d6ff802eb03806fc1c54e17f1633fb8c29d343f2514fcbcab",
+    "ruleSet" : "347407642ec6bff8bbd7bc59dc607bafaa14adbb8248aa74a9fb918d44458586",
     "lockFree" : true,
     "settings" : [ {
       "name" : "collector.pipelines.logs",
@@ -4385,21 +4684,21 @@
     "findings" : [ ]
   }, {
     "name" : "collector: a placeholder pipeline list passes; a named pipeline is read and named with its slash as _; a traces pipeline is not read",
-    "ruleSet" : "ba65dbaee520636d6ff802eb03806fc1c54e17f1633fb8c29d343f2514fcbcab",
+    "ruleSet" : "347407642ec6bff8bbd7bc59dc607bafaa14adbb8248aa74a9fb918d44458586",
     "lockFree" : true,
     "settings" : [ {
       "name" : "collector.pipelines.logs",
-      "value" : "${LOG_PROCESSORS}|memory_limiter,resource,attributes,redaction/identifiers,redaction,redaction/db,transform/truncate,transform/pii,transform/exceptions,tail_sampling,batch",
+      "value" : "${LOG_PROCESSORS}|memory_limiter,resource,attributes,redaction/identifiers,redaction,redaction/db,transform/truncate,transform/pii,transform/exceptions,tail_sampling",
       "path" : "a.yaml",
       "line" : 1
     }, {
       "name" : "collector.pipelines.logs/app",
-      "value" : "batch,transform/pii,transform/exceptions|",
+      "value" : "transform/pii,transform/exceptions|",
       "path" : "a.yaml",
       "line" : 2
     }, {
       "name" : "collector.pipelines.traces",
-      "value" : "batch|memory_limiter,resource,attributes,redaction/identifiers,redaction,redaction/db,transform/truncate,transform/pii,transform/exceptions,tail_sampling,batch",
+      "value" : "|memory_limiter,resource,attributes,redaction/identifiers,redaction,redaction/db,transform/truncate,transform/pii,transform/exceptions,tail_sampling",
       "path" : "a.yaml",
       "line" : 3
     }, {
@@ -4423,7 +4722,7 @@
     } ]
   }, {
     "name" : "collector: a refusal by the collector's validate is a warning",
-    "ruleSet" : "ba65dbaee520636d6ff802eb03806fc1c54e17f1633fb8c29d343f2514fcbcab",
+    "ruleSet" : "347407642ec6bff8bbd7bc59dc607bafaa14adbb8248aa74a9fb918d44458586",
     "lockFree" : true,
     "settings" : [ {
       "name" : "collector.validate",
@@ -4445,7 +4744,7 @@
     "lockFree" : true,
     "settings" : [ {
       "name" : "collector.pipelines.logs",
-      "value" : "batch,transform/pii,transform/exceptions|",
+      "value" : "transform/pii,transform/exceptions|",
       "path" : "a.yaml",
       "line" : 1
     }, {
@@ -4457,7 +4756,7 @@
     "findings" : [ ]
   }, {
     "name" : "the settings the bundle's agent config writes or invites are not the extension's policy; the policy is",
-    "ruleSet" : "ba65dbaee520636d6ff802eb03806fc1c54e17f1633fb8c29d343f2514fcbcab",
+    "ruleSet" : "347407642ec6bff8bbd7bc59dc607bafaa14adbb8248aa74a9fb918d44458586",
     "lockFree" : true,
     "settings" : [ {
       "name" : "otel.oteligence.resource-attributes",
@@ -4504,21 +4803,21 @@
     } ]
   }, {
     "name" : "collector: a pipeline stripped of every kept processor, one naming none, and one whose config lost redaction and transform/pii everywhere are flagged; one marker alone is not",
-    "ruleSet" : "ba65dbaee520636d6ff802eb03806fc1c54e17f1633fb8c29d343f2514fcbcab",
+    "ruleSet" : "347407642ec6bff8bbd7bc59dc607bafaa14adbb8248aa74a9fb918d44458586",
     "lockFree" : true,
     "settings" : [ {
       "name" : "collector.pipelines.logs",
-      "value" : "memory_limiter,batch|memory_limiter,resource,attributes,redaction/identifiers,redaction,redaction/db,transform/truncate,transform/pii,transform/exceptions,tail_sampling,batch",
+      "value" : "memory_limiter|memory_limiter,resource,attributes,redaction/identifiers,redaction,redaction/db,transform/truncate,transform/pii,transform/exceptions,tail_sampling",
       "path" : "a.yaml",
       "line" : 1
     }, {
       "name" : "collector.pipelines.logs",
-      "value" : "|memory_limiter,resource,attributes,redaction/identifiers,redaction,redaction/db,transform/truncate,transform/pii,transform/exceptions,tail_sampling,batch",
+      "value" : "|memory_limiter,resource,attributes,redaction/identifiers,redaction,redaction/db,transform/truncate,transform/pii,transform/exceptions,tail_sampling",
       "path" : "a.yaml",
       "line" : 2
     }, {
       "name" : "collector.pipelines.logs",
-      "value" : "memory_limiter,transform/exceptions,batch|memory_limiter,transform/exceptions,redaction/db,transform/truncate,batch",
+      "value" : "memory_limiter,transform/exceptions|memory_limiter,transform/exceptions,redaction/db,transform/truncate",
       "path" : "a.yaml",
       "line" : 3
     }, {
@@ -4548,7 +4847,7 @@
     } ]
   }, {
     "name" : "vendor log forwarding switched on is a warning; switched off, unset or templated is not",
-    "ruleSet" : "ba65dbaee520636d6ff802eb03806fc1c54e17f1633fb8c29d343f2514fcbcab",
+    "ruleSet" : "347407642ec6bff8bbd7bc59dc607bafaa14adbb8248aa74a9fb918d44458586",
     "lockFree" : true,
     "settings" : [ {
       "name" : "NEW_RELIC_APPLICATION_LOGGING_FORWARDING_ENABLED",
@@ -4613,7 +4912,7 @@
     } ]
   }, {
     "name" : "vendor log forwarding under a lock, and the New Relic system property",
-    "ruleSet" : "0e1576fd6158a2ed9ebadd08998fe33122f0c40c4d74fc70e0573c77337ee226",
+    "ruleSet" : "9a6f20564897b46c80bceddec2f11d1cf62d6c10a7f7f581d375b6b0353a0e3b",
     "lock" : {
       "floor" : "INFO",
       "production" : true
@@ -4645,7 +4944,7 @@
     "findings" : [ ]
   }, {
     "name" : "the Datadog Helm chart's log collection switched on is a warning; switched off is not",
-    "ruleSet" : "ba65dbaee520636d6ff802eb03806fc1c54e17f1633fb8c29d343f2514fcbcab",
+    "ruleSet" : "347407642ec6bff8bbd7bc59dc607bafaa14adbb8248aa74a9fb918d44458586",
     "lockFree" : true,
     "settings" : [ {
       "name" : "datadog.logs.enabled",
@@ -4667,7 +4966,7 @@
     } ]
   }, {
     "name" : "a deployment that sets the structured-attributes pin, emptied or restated, is a warning",
-    "ruleSet" : "0e1576fd6158a2ed9ebadd08998fe33122f0c40c4d74fc70e0573c77337ee226",
+    "ruleSet" : "9a6f20564897b46c80bceddec2f11d1cf62d6c10a7f7f581d375b6b0353a0e3b",
     "lock" : {
       "floor" : "INFO",
       "production" : true
@@ -4731,7 +5030,7 @@
     "findings" : [ ]
   }, {
     "name" : "collectors: a general endpoint off the environment's list is an error",
-    "ruleSet" : "32027b97c558470b27fc7c251a969bbd3e20da043cd84b38e9b7808b8b60e57d",
+    "ruleSet" : "fa254380cc787eb6808055e8d210e2364de39ecbda2272f5916b86ae0b0a14fa",
     "lock" : {
       "floor" : "INFO",
       "production" : true,
@@ -4763,7 +5062,7 @@
     } ]
   }, {
     "name" : "collectors: an entry in any case, an entry and a path, the bundle's own collector and an unjudged value pass",
-    "ruleSet" : "32027b97c558470b27fc7c251a969bbd3e20da043cd84b38e9b7808b8b60e57d",
+    "ruleSet" : "fa254380cc787eb6808055e8d210e2364de39ecbda2272f5916b86ae0b0a14fa",
     "lock" : {
       "floor" : "INFO",
       "production" : true,
@@ -4813,7 +5112,7 @@
     "findings" : [ ]
   }, {
     "name" : "collectors: a longer port, a longer host, credentials before a host, no port and no scheme are off the list",
-    "ruleSet" : "32027b97c558470b27fc7c251a969bbd3e20da043cd84b38e9b7808b8b60e57d",
+    "ruleSet" : "fa254380cc787eb6808055e8d210e2364de39ecbda2272f5916b86ae0b0a14fa",
     "lock" : {
       "floor" : "INFO",
       "production" : true,
@@ -4889,7 +5188,7 @@
     } ]
   }, {
     "name" : "collectors: a signal endpoint keeps its own warning, and off the list is an error too",
-    "ruleSet" : "32027b97c558470b27fc7c251a969bbd3e20da043cd84b38e9b7808b8b60e57d",
+    "ruleSet" : "fa254380cc787eb6808055e8d210e2364de39ecbda2272f5916b86ae0b0a14fa",
     "lock" : {
       "floor" : "INFO",
       "production" : true,
@@ -4944,7 +5243,7 @@
     } ]
   }, {
     "name" : "collectors: an environment that names none judges no endpoint",
-    "ruleSet" : "0e1576fd6158a2ed9ebadd08998fe33122f0c40c4d74fc70e0573c77337ee226",
+    "ruleSet" : "9a6f20564897b46c80bceddec2f11d1cf62d6c10a7f7f581d375b6b0353a0e3b",
     "lock" : {
       "floor" : "INFO",
       "production" : true
@@ -4958,7 +5257,7 @@
     "findings" : [ ]
   }, {
     "name" : "collectors: only ASCII letters fold, so another script's lookalike letters are off the list",
-    "ruleSet" : "9a8acf2eafbfd1e263bfeb43fc056df02a150839b60fd5d62d12b244fa04950e",
+    "ruleSet" : "e549ac80d43572378978b5e44d1bedce1ee12b06f646ca298fb654771806c795",
     "lock" : {
       "floor" : "INFO",
       "production" : true,
@@ -4995,7 +5294,7 @@
     } ]
   }, {
     "name" : "collectors: a dollar sign that starts no reference is judged, and the Zipkin endpoint is compared too",
-    "ruleSet" : "32027b97c558470b27fc7c251a969bbd3e20da043cd84b38e9b7808b8b60e57d",
+    "ruleSet" : "fa254380cc787eb6808055e8d210e2364de39ecbda2272f5916b86ae0b0a14fa",
     "lock" : {
       "floor" : "INFO",
       "production" : true,
@@ -5041,5 +5340,65 @@
       "path" : "deploy/values-prod.yaml",
       "line" : 5
     } ]
+  }, {
+    "name" : "collector: a generated configuration that still defines batch is a warning, named once; today's, its successor and a collector of the customer's own are not",
+    "ruleSet" : "347407642ec6bff8bbd7bc59dc607bafaa14adbb8248aa74a9fb918d44458586",
+    "lockFree" : true,
+    "settings" : [ {
+      "name" : "collector.pipelines.logs",
+      "value" : "memory_limiter,filter/governance_records,resource,attributes,redaction/identifiers,redaction,transform/pii,transform/exceptions,batch|memory_limiter,resource,attributes,redaction/identifiers,redaction,redaction/db,transform/truncate,transform/pii,transform/exceptions,tail_sampling,batch",
+      "path" : "deploy/old-collector-config.yaml",
+      "line" : 398
+    }, {
+      "name" : "collector.pipelines.logs/governance",
+      "value" : "memory_limiter,filter/governance_records,resource,attributes,redaction/identifiers,redaction,transform/pii,transform/exceptions,batch|memory_limiter,resource,attributes,redaction/identifiers,redaction,redaction/db,transform/truncate,transform/pii,transform/exceptions,tail_sampling,batch",
+      "path" : "deploy/old-collector-config.yaml",
+      "line" : 402
+    }, {
+      "name" : "collector.pipelines.logs",
+      "value" : "${LOG_PROCESSORS}|memory_limiter,resource,attributes,redaction/identifiers,redaction,redaction/db,transform/truncate,transform/pii,transform/exceptions,tail_sampling,batch",
+      "path" : "deploy/templated-collector-config.yaml",
+      "line" : 12
+    }, {
+      "name" : "collector.pipelines.logs",
+      "value" : "memory_limiter,filter/governance_records,resource,attributes,redaction/identifiers,redaction,transform/pii,transform/exceptions|memory_limiter,resource,attributes,redaction/identifiers,redaction,redaction/db,transform/truncate,transform/pii,transform/exceptions,tail_sampling",
+      "path" : "deploy/collector-config.yaml",
+      "line" : 390
+    }, {
+      "name" : "collector.pipelines.logs",
+      "value" : "memory_limiter,filter/governance_records,resource,attributes,redaction/identifiers,redaction,transform/pii,transform/exceptions,queue_batch|memory_limiter,resource,attributes,redaction/identifiers,redaction,redaction/db,transform/truncate,transform/pii,transform/exceptions,tail_sampling,queue_batch",
+      "path" : "deploy/governed-collector-config.yaml",
+      "line" : 398
+    }, {
+      "name" : "collector.pipelines.logs",
+      "value" : "memory_limiter,batch|memory_limiter,batch",
+      "path" : "config/own-collector.yaml",
+      "line" : 20
+    } ],
+    "findings" : [ {
+      "rule" : "COLLECTOR_BATCH_DEPRECATED",
+      "severity" : "warning",
+      "name" : "collector.pipelines.logs",
+      "path" : "deploy/old-collector-config.yaml",
+      "line" : 398
+    }, {
+      "rule" : "COLLECTOR_BATCH_DEPRECATED",
+      "severity" : "warning",
+      "name" : "collector.pipelines.logs",
+      "path" : "deploy/templated-collector-config.yaml",
+      "line" : 12
+    } ]
+  }, {
+    "name" : "version 4: a generated configuration that defines batch is not named",
+    "ruleSet" : "ba65dbaee520636d6ff802eb03806fc1c54e17f1633fb8c29d343f2514fcbcab",
+    "version" : 4,
+    "lockFree" : true,
+    "settings" : [ {
+      "name" : "collector.pipelines.logs",
+      "value" : "memory_limiter,filter/governance_records,resource,attributes,redaction/identifiers,redaction,transform/pii,transform/exceptions,batch|memory_limiter,resource,attributes,redaction/identifiers,redaction,redaction/db,transform/truncate,transform/pii,transform/exceptions,tail_sampling,batch",
+      "path" : "deploy/old-collector-config.yaml",
+      "line" : 398
+    } ],
+    "findings" : [ ]
   } ]
 }

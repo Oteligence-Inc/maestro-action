@@ -76,7 +76,7 @@ the app image.
 | `skip-on-removed-service` | no | `false` | When this service is no longer in the environment's lock, skip generation, set `generated` to `false` and let the pipeline continue, instead of failing the step. Off, a removed or mistyped service fails with a message. |
 | `signing-public-key` | no | | The Ed25519 public key your Maestro platform signs builds with: its PEM, or the base64 of its X.509 SubjectPublicKeyInfo. Set, the step fails unless the build carries a statement this key signed (see *Verifying the download*). Unset, a signed build is reported as `not-checked` and an unsigned one as `unsigned`. Take it from your own records, for example a repository variable, never from the Maestro server; a private key is refused. |
 | `collector-validate` | no | `false` | `true` runs the collector's own `validate`, check-only, on each whole collector configuration the log policy check finds (a collector file, an `OpenTelemetryCollector` resource, a ConfigMap string; a Helm values fragment is not whole), through `docker`: in a container with no network, no capabilities and a read-only filesystem, given only the configuration and a fake Kubernetes service account, and a stand-in value for each environment variable it reads with no default. The image is pulled into the runner's Docker if absent. A refused configuration is a `COLLECTOR_CONFIG_INVALID` warning; the collector's output is never logged. The runner needs `docker`. |
-| `collector-image` | no | the collector-contrib release the platform validates generated configurations for, by digest | The collector image `collector-validate` runs; anything that is not an image reference is refused. |
+| `collector-image` | no | a collector-contrib release, by digest, that starts every configuration the platform generates | The collector image `collector-validate` runs; anything that is not an image reference is refused. |
 | `check-only` | no | `false` | `true` runs only the log policy check (below) over the repository's tracked deployment files and stops: nothing is uploaded, analysed or built, and `generated` is `false`. With a `.maestro/check.yml`, every service and environment it lists is checked against the files it maps to them. |
 | `require-signed-build` | no | `false` | `true` fails the step when `signing-public-key` is empty. A workflow variable that is missing in a repository, fork or environment reads as empty, which would otherwise switch the signature check off. |
 | `drift-issue` | no | `false` | `true` keeps one GitHub issue per service and environment current with its builds' drift from the lock (see [The drift issue](#the-drift-issue)). Needs `github-token` with `issues: write`. Once the build is registered, a failure to write the issue warns and never fails the step. |
@@ -496,7 +496,10 @@ file key, which is read once). A generated configuration whose logs pipeline (`l
 `redaction`, `transform/pii` or `transform/exceptions`, or `redaction/identifiers` where it defines it, is a
 `COLLECTOR_LOGS_PROCESSOR_DROPPED` error at the pipeline's line. A configuration that defines or names fewer than two of
 the first three and the generator's `redaction/db` and `transform/truncate` is not the generated one and passes: the
-front tier (`collector-loadbalancer.yaml`) and, usually, a collector of your own. A Helm values file, or a collector
+front tier (`collector-loadbalancer.yaml`) and, usually, a collector of your own. A generated configuration that still
+holds the `batch` processor, which the Collector has deprecated and is to remove, is a `COLLECTOR_BATCH_DEPRECATED`
+warning at its `logs` pipeline's line (rule set version 5): build again and deploy the new file before upgrading the
+Collector past that removal. A Helm values file, or a collector
 file without its own receivers and exporters (one layered over another with a second `--config`), is a fragment: it is
 judged with the processors every collector configuration in its directory defines, so a `values-prod.yaml` that
 replaces the logs pipeline's list without redaction is flagged, and it is not validated. A collector file a Secret

@@ -7,11 +7,12 @@ import { COLLECTOR_VALIDATE, RuleSet, fold, matches } from '../ciRules';
 import { CollectorConfig, Problem, SourcedSetting } from './extract';
 
 /**
- * The collector the check validates with unless told otherwise: the release every generated collector configuration
- * is validated for, pinned by digest.
+ * The collector the check validates with unless told otherwise, pinned by digest: a release that starts every generated
+ * collector configuration, one that keeps evidence or governance records included, which the oldest supported release
+ * refuses.
  */
 export const COLLECTOR_IMAGE =
-  'otel/opentelemetry-collector-contrib:0.155.0@sha256:4935caa35e9a4cb387e35732e8fb22b2b5759af8d12e7043357f03837f6e8df5';
+  'otel/opentelemetry-collector-contrib:0.167.0@sha256:f563e1c93442c64c14b6922c9ec92ef611b74af509987e17014e685d64f2b8d0';
 
 /** The most distinct collector configurations one check validates. */
 export const COLLECTOR_VALIDATION_MAX = 20;
