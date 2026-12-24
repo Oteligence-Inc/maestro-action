@@ -79,8 +79,8 @@ inputs:
     default: 'false'
   collector-image:
     description: >-
-      The collector image collector-validate runs. Default the collector-contrib release the platform validates every
-      generated configuration for, pinned by digest.
+      The collector image collector-validate runs. Default a collector-contrib release, pinned by digest, that starts
+      every configuration the platform generates.
     required: false
   require-signed-build:
     description: >-
