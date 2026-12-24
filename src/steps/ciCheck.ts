@@ -10,7 +10,7 @@ import { CASES_DIGEST, COLLECTOR_VALIDATE, Finding, RuleSet, VERSION, VERSIONS, 
 import { Runner, dockerRunner, findDocker, validateCollectors, watches } from '../logPolicy/validate';
 import { AgentNote, ExtensionNote, agentNotes, extensionNotes } from '../logPolicy/agents';
 import { AotNote, aotNotes } from '../logPolicy/aot';
-import { CollectorConfig, CollectorFragment, Problem, SourcedSetting, decode, extract, kindOf, trimSpace, widenFragments, withoutYamlVersion } from '../logPolicy/extract';
+import { CollectorConfig, Problem, SourcedSetting, decode, extract, kindOf, trimSpace, widenFragments, withoutYamlVersion } from '../logPolicy/extract';
 import { UserError } from '../util/errors';
 import { envPath } from './resolveConfig';
 
@@ -343,7 +343,7 @@ export function scan(root: string, files: string[], mapped = false, settings = t
   const result: Scan = { settings: [], problems: [], aot: [], agents: [], extensions: [], read: 0, leftOut: 0, collectors: [] };
   const realRoot = fs.realpathSync(root);
   let origins = 0;
-  const fragments: CollectorFragment[] = [];
+  const fragments: number[] = [];
   const defined: { dir: string; defined: string[] }[] = [];
   for (const rel of files) {
     const kind = kindOf(rel);
@@ -380,7 +380,7 @@ export function scan(root: string, files: string[], mapped = false, settings = t
     result.extensions.push(...extensionNotes(found.settings));
     if (!settings) continue;
     result.read++;
-    for (const f of found.fragments) fragments.push({ setting: result.settings.length + f.setting, list: f.list });
+    for (const f of found.fragments) fragments.push(result.settings.length + f);
     defined.push(...found.collectorDefined);
     for (const s of found.settings) result.settings.push({ ...s, origin: origins + s.origin });
     origins += found.origins;

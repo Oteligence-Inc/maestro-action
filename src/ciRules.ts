@@ -3,13 +3,13 @@
 // to the same answers, and CASES_DIGEST pins which copy of that suite this release was tested against.
 
 /** The newest rule-set version this Action reads; it reads every version from 1 up and names them all to the platform. */
-export const VERSION = 4;
+export const VERSION = 5;
 
 /** The rule-set versions this Action reads; the platform serves the highest it has. */
-export const VERSIONS = [1, 2, 3, 4];
+export const VERSIONS = [1, 2, 3, 4, 5];
 
 /** The SHA-256 of the evaluation fixture suite this release was tested against; the server serves its own. */
-export const CASES_DIGEST = '1841c6e602817098b6e291b8751c3913fca5de34c48aab3c4e3838bc054c177e';
+export const CASES_DIGEST = 'a02273c42e760455347d43c6ceca52abf2abc083f71cc33916aa1fb1b484224d';
 
 /**
  * The setting the Action writes for each logs pipeline of a collector configuration it finds, valued
@@ -32,6 +32,7 @@ export const TESTS = [
   'profile_below_floor',
   'keeps_processors',
   'not_listed',
+  'defines_processor',
 ] as const;
 
 export interface Rule {
@@ -135,6 +136,7 @@ export function passesTest(r: Rule, raw: string | null | undefined, set: RuleSet
   if (!(TESTS as readonly string[]).includes(r.test)) throw new Error(`unknown test ${r.test}`);
   if (r.test === 'any') return true;
   if (r.test === 'keeps_processors') return dropsProcessor(r.values, v);
+  if (r.test === 'defines_processor') return definesProcessor(r.values, v);
   // A list test reads its elements whatever else the list holds: a placeholder element names nothing it looks for.
   if (r.test === 'exposes_loggers') return v.split(',').some((p) => trimAscii(p) === 'loggers' || trimAscii(p) === '*');
   if (r.test === 'profile_below_floor') return v.split(',').some((p) => r.values.includes(trimAscii(p)));
@@ -172,7 +174,8 @@ export function listed(entries: string[], value: string): boolean {
 
 /**
  * Whether a logs pipeline of the generated collector configuration lacks a processor it keeps: the pipeline's list is
- * the value before its first |, the configuration's defined processors after it, and a placeholder in the list passes.
+ * the value before its first |, the configuration's defined processors after it, and after a second | those the other
+ * configurations of its directory define; a placeholder in the list passes.
  * The configuration is the generated one when it defines or names two or more of the unconditional values and the
  * markers (marked !, never required); a value marked ? is required only where the configuration defines it.
  */
@@ -181,7 +184,7 @@ export function dropsProcessor(values: string[], value: string): boolean {
   const list = bar < 0 ? value : value.slice(0, bar);
   if (PLACEHOLDER.test(trimAscii(list))) return false;
   const pipeline = processorNames(list);
-  const defined = processorNames(bar < 0 ? '' : value.slice(bar + 1));
+  const defined = processorNames(bar < 0 ? '' : value.slice(bar + 1).replace(/\|/g, ','));
   let governed = 0;
   const required: string[] = [];
   for (const v of values) {
@@ -198,6 +201,18 @@ export function dropsProcessor(values: string[], value: string): boolean {
   }
   if (governed < 2) return false;
   return required.some((v) => !pipeline.has(v));
+}
+
+/**
+ * Whether the generated collector configuration defines or names a processor of the rule's unmarked values. It is the
+ * generated one when it defines or names two or more of the values marked !; a placeholder in the pipeline's list hides
+ * nothing the configuration defines. Only the file's own processors are read, not those after a second |, and a
+ * processor counts by its type, batch/2 as batch.
+ */
+function definesProcessor(values: string[], value: string): boolean {
+  const own = processorNames(value.split('|').slice(0, 2).join(','));
+  const markers = values.filter((v) => v.startsWith('!') && own.has(v.substring(1))).length;
+  return markers >= 2 && [...own].some((p) => values.includes(p.split('/')[0]));
 }
 
 function processorNames(csv: string): Set<string> {

@@ -27,16 +27,10 @@ export interface Extracted {
   templated: boolean;
   /** Set while a file a Secret carries is read: no collector configuration is taken from it. */
   inSecret: boolean;
-  /** The logs pipeline settings of collector fragments, which the scan widens by directory. */
-  fragments: CollectorFragment[];
+  /** The logs pipeline settings of collector fragments, by index, which the scan widens by directory. */
+  fragments: number[];
   /** The processors each collector configuration defines, by its directory. */
   collectorDefined: { dir: string; defined: string[] }[];
-}
-
-/** A logs pipeline setting a collector fragment wrote: its index among the settings, and its processors. */
-export interface CollectorFragment {
-  setting: number;
-  list: string;
 }
 
 /**
@@ -1197,7 +1191,7 @@ function collectorRead(w: Walk, config: Node, whole: boolean, text: string, line
       if (PLACEHOLDER.test(trimAscii(value))) notChecked('names its processors through a placeholder');
     }
     out.settings.push({ name: COLLECTOR_PIPELINES + name, value: `${value}|${defined.join(',')}`, path, line: pline, origin: out.origins++ });
-    if (!whole) out.fragments.push({ setting: out.settings.length - 1, list: value });
+    if (!whole) out.fragments.push(out.settings.length - 1);
   }
   if (!whole) return;
   let skip = '';
@@ -1235,10 +1229,11 @@ function posixDir(p: string): string {
 }
 
 /**
- * Gives each fragment's logs pipeline setting the processors every collector configuration in its directory defines,
- * so a values file layered over another is judged with the processors the other defines.
+ * Gives each fragment's logs pipeline setting, after a second |, the processors every collector configuration in its
+ * directory defines, so a values file layered over another is judged with the processors the other defines, while what
+ * is wrong with those is named in the file that holds them.
  */
-export function widenFragments(settings: SourcedSetting[], fragments: CollectorFragment[], defined: { dir: string; defined: string[] }[]): void {
+export function widenFragments(settings: SourcedSetting[], fragments: number[], defined: { dir: string; defined: string[] }[]): void {
   const byDir = new Map<string, string[]>();
   for (const d of defined) {
     const all = byDir.get(d.dir) ?? [];
@@ -1246,7 +1241,7 @@ export function widenFragments(settings: SourcedSetting[], fragments: CollectorF
     byDir.set(d.dir, all);
   }
   for (const f of fragments) {
-    const s = settings[f.setting];
-    s.value = `${f.list}|${(byDir.get(posixDir(s.path)) ?? []).join(',')}`;
+    const s = settings[f];
+    s.value += `|${(byDir.get(posixDir(s.path)) ?? []).join(',')}`;
   }
 }
