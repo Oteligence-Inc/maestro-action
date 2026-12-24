@@ -423,7 +423,8 @@ fails the step.
 
 Before it uploads anything, the Action reads the environment's log policy rules from Maestro
 (`GET .../envs/{env}/ci-rules?service=...&versions=<each it reads>&lockedVersionUid=...`, the lock this run builds, at the highest
-rule-set version Maestro holds of those this Action reads) and checks
+rule-set version Maestro holds of those this Action reads, refused with `CI_RULES_VERSION_UNSUPPORTED` where the environment
+fails a build on an error and that version leaves out a rule of that severity) and checks
 the repository's tracked deployment files against them: YAML (Helm values, Kubernetes manifests, compose files),
 Dockerfiles, `.env` files and `.properties` files, each split into lines at CRLF, CR or LF. A `.properties` file is
 read as ISO-8859-1, as Java reads it, escapes (`\u0044`) included; any other file is UTF-8, read past a byte order
@@ -596,6 +597,7 @@ mode is Fail or production's default, and is `not-run` otherwise.
 | `No uploaded artifact ... to reference for <service>.jar` | A JAR the environment's lock recorded is no longer stored, or its stored bytes differ from the lock's SHA-256 ("... with that SHA-256"). Upload that service again in the wizard and re-lock the environment. |
 | `Log policy check failed for X in Y` | The environment's CI mode fails a build on the findings printed above it; each names its rule, file and line. Fix the setting, or change the environment's CI mode in Maestro. The same message names the other causes: the repository's files could not be listed, with what to do about it, or `.maestro/check.yml` maps no tracked file to the service and environment. |
 | `This Action cannot read the log policy rules` | Maestro serves a rule-set version, or a test, this Action release does not read. Move the Action's pin to the latest release. |
+| `CI_RULES_VERSION_UNSUPPORTED` | This Action release reads only rule sets that leave out an error the environment fails a build on, so its check would pass what the policy refuses. Move the Action's pin to the latest release. |
 | `CI_CHECK_STALE` | The check ran against rules that are not the ones served for the build's lock now, for example another environment's, or a finding names a rule the set does not hold. Run the workflow again. |
 | `CI_CHECK_REQUIRED` | The environment fails a build that carries no log policy check: the Action release predates the check. Use the latest release, which fails the step itself, before the upload, outside a git checkout. |
 | `The Maestro step stopped before it finished` | The Action ended without a result, so nothing was built or registered for certain. Run the workflow again, and report it if it repeats. |
