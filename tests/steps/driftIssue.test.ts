@@ -205,6 +205,7 @@ describe('the drift issue', () => {
     await syncDriftIssue(drift({ orders: zero }, { status: 'unmatched', unmatchedServices: ['orders'] }), ctx(gh));
     expect(gh.open()).toEqual([1]);
     expect(gh.issues[0].body).toContain('holds no methods for `orders`');
+    expect(gh.issues[0].body).not.toContain('| --- |');
   });
 
   it('while job-manager hides recommendations, the issue has no recommended column or sentence', async () => {
@@ -219,6 +220,22 @@ describe('the drift issue', () => {
     expect(text).not.toContain('The analysis engine changed');
     expect(text).not.toContain('The goals changed');
     expect(text).toContain('This issue closes when a build of this service shows no drift.');
+  });
+
+  it('a drift that recommends nothing, though recommendations are shown, says nothing of a recommendation', async () => {
+    const gh = new FakeGitHub();
+    await syncDriftIssue({ ...REMOVED, engineChanged: true, goalsChanged: true }, ctx(gh));
+    const text = gh.issues[0].body;
+    expect(text).toContain('| Service | Locked, no longer in the JAR |');
+    expect(text).toContain('| `orders` | 2: `orders::com.acme.Orders.gone`, `orders::com.acme.Orders.old` |');
+    expect(text).not.toMatch(/[Rr]ecommend/);
+    expect(text).not.toContain('changed since the lock');
+  });
+
+  it('a kind with no method reads 0 beside one that has some', async () => {
+    const gh = new FakeGitHub();
+    await syncDriftIssue(ADDED, ctx(gh));
+    expect(gh.issues[0].body.split('\n')).toContain('| `orders` | 1: `orders::com.acme.Orders.audit` | 0 |');
   });
 
   it('an issue opened for a recommendation closes on a hidden build, saying recommendations were not compared', async () => {

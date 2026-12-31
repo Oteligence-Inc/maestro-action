@@ -330,7 +330,7 @@ more.
 
 job-manager compares the build's analysis with the lock's own analysis when the build is submitted, and the
 Action reports the result for the service it built. A **`::warning`** names, with job-manager's full count, the
-methods the analysis now recommends that the lock does not hold, and the locked methods no longer in the JAR or no
+methods the analysis newly recommends that the lock does not hold, and the locked methods no longer in the JAR or no
 longer instrumentable, for example:
 
 ```
@@ -350,7 +350,7 @@ none: the warnings, the drift issue and the release note name only the locked me
 recommended column, and the engine and goals sentences, which explain a recommendation, are left out. "No drift" and
 an issue such a build closes say that recommendations are not shown, so none are named, and the release note says
 nothing of them. The first build after they are shown again says its recommendations were not compared, since the
-previous build's were not shown.
+previous build's were not shown (unless that build was of the lock's own analysis, which has none to hide).
 
 ### The drift issue
 
@@ -361,8 +361,12 @@ service. It covers this run's own service only: each peer's drift is reported by
 - After the build is registered, a build that drifts opens the issue: a table of the methods the analysis now
   recommends that the lock does not hold, and the locked methods no longer in the JAR, each with job-manager's full
   count and at most ten names. It also says when the analysis engine or the goals changed since the lock, since a new
-  recommendation may then come from them rather than the JAR. While job-manager marks the drift `recommendedHidden`,
-  the table has only the locked-methods column, and those two sentences and the invitation to lock again are left out.
+  recommendation may then come from them rather than the JAR. When the drift names no recommendation, or job-manager
+  marks it `recommendedHidden`, the table has only the locked-methods column, and those two sentences and the invitation
+  to lock again are left out.
+- A drift may hold only methods the analysis newly recommends, so a newer analysis engine can open the issue with the
+  same JAR. It closes with the next build after a lock takes them in, and a lock made from a newer analysis settles
+  those you leave out.
 - Each later build of the service rewrites its body, and adds a comment only when the drift changed (the lock
   version, or any method named; where names are left out, only the counts).
 - A build that shows no drift comments and closes it; a later drift opens a new one.
