@@ -107,7 +107,7 @@ function listed(g: Group, names: boolean): string {
   if (!names) return `${g.count}`;
   const shown = g.keys.slice(0, SHOWN).map(code);
   const more = g.count - shown.length;
-  return `${g.count}: ${shown.join(', ')}${more > 0 ? ` and ${more} more` : ''}`;
+  return `${g.count}${shown.length > 0 ? `: ${shown.join(', ')}` : ''}${more > 0 ? ` and ${more} more` : ''}`;
 }
 
 /** The line that finds this service's issue again: its own line, which no name from the bytecode can make. */
@@ -124,36 +124,42 @@ function lockWords(s: DriftSummary): string {
   return s.lockVersion === null ? 'its lock' : `lock v${s.lockVersion}`;
 }
 
-/** The issue's body: the service's drift, with the method names only where they may be shown. */
+/**
+ * The issue's body: the service's drift, with the method names only where they may be shown. What concerns a
+ * recommendation is written only when the drift names one.
+ */
 export function body(s: DriftSummary, ctx: DriftIssueContext, names: boolean, runUrl: string | null): string {
+  const recommends = !s.recommendedHidden && Object.values(s.services).some((d) => d.recommendedNotInLock.count > 0);
+  const services = Object.entries(s.services);
   const lines = [
     `Maestro builds of ${code(ctx.service)} in environment ${code(ctx.environment)} drift from ${lockWords(s)}. The `
       + `newest build to read it is job ${code(ctx.buildJobId)}${runUrl ? ` ([run](${runUrl}))` : ''}.`,
-    '',
-    ...(s.recommendedHidden
-      ? ['| Service | Locked, no longer in the JAR |', '| --- | --- |']
-      : ['| Service | Recommended now, not in the lock | Locked, no longer in the JAR |', '| --- | --- | --- |']),
   ];
-  for (const [service, d] of Object.entries(s.services)) {
-    lines.push(s.recommendedHidden
-      ? `| ${code(service)} | ${listed(d.lockedNotInJar, names)} |`
-      : `| ${code(service)} | ${listed(d.recommendedNotInLock, names)} | ${listed(d.lockedNotInJar, names)} |`);
+  if (services.length > 0) {
+    lines.push('', ...(recommends
+      ? ['| Service | Recommended now, not in the lock | Locked, no longer in the JAR |', '| --- | --- | --- |']
+      : ['| Service | Locked, no longer in the JAR |', '| --- | --- |']));
+  }
+  for (const [service, d] of services) {
+    lines.push(recommends
+      ? `| ${code(service)} | ${listed(d.recommendedNotInLock, names)} | ${listed(d.lockedNotInJar, names)} |`
+      : `| ${code(service)} | ${listed(d.lockedNotInJar, names)} |`);
   }
   if (s.unmatched.length > 0) {
     lines.push('', `This build's analysis holds no methods for ${s.unmatched.map(code).join(', ')}, which the lock's `
       + 'analysis held, so their locked methods were not compared.');
   }
-  if (s.engineChanged && !s.recommendedHidden) {
+  if (s.engineChanged && recommends) {
     lines.push('', 'The analysis engine changed since the lock, so a new recommendation may come from the engine rather '
       + 'than the JAR.');
   }
-  if (s.goalsChanged && !s.recommendedHidden) {
+  if (s.goalsChanged && recommends) {
     lines.push('', 'The goals changed since the lock, so a new recommendation may come from the goals rather than the JAR.');
   }
   if (!names) {
     lines.push('', 'Method names are left out because this repository is public; set `drift-issue-public` to show them.');
   }
-  lines.push('', (s.recommendedHidden ? '' : 'Lock again to add the methods now recommended, or leave them out. ')
+  lines.push('', (recommends ? 'Lock again to add the methods now recommended, or leave them out. ' : '')
     + 'This issue closes when a build of this service shows no drift.', '', marker(ctx.projectUid, ctx.environment, ctx.service),
     digestMarker(digest(s, names)));
   return lines.join('\n');
