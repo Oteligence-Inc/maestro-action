@@ -345,12 +345,12 @@ named in a warning. Other services' drift is one count line, and their own runs 
 as information, and one whose analysis was not made from this build's JARs says so in a warning. Drift never fails
 the step: `fail-on-warnings` applies to peer staleness only, and the build is still the lock's.
 
-While the platform does not show the scoring engine's recommendations (its `recommendedHidden` drift), job-manager sends
-none: the warnings, the drift issue and the release note name only the locked methods gone, the drift issue has no
+For an analysis by an engine too old to say which of its choices to look at first, the platform holds the
+recommendations back (a `recommendedHidden` drift) and job-manager sends none: the warnings, the drift issue and the release note name only the locked methods gone, the drift issue has no
 recommended column, and the engine and goals sentences, which explain a recommendation, are left out. "No drift" and
 an issue such a build closes say that recommendations are not shown, so none are named, and the release note says
-nothing of them. The first build after they are shown again says its recommendations were not compared, since the
-previous build's were not shown (unless that build was of the lock's own analysis, which has none to hide).
+nothing of them. The first build after one of those, once its own recommendations show, says they were not compared, since
+the previous build's were not shown (unless that build was of the lock's own analysis, which has none to hide).
 
 ### The drift issue
 
