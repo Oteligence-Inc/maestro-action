@@ -183,7 +183,8 @@ included; non-empty strings; each path through `globRefusal`, one linear pass th
   version `VERSIONS` reads, served at the highest job-manager holds, with that version's suite digest as
   `casesDigest`; version 4 adds `not_listed`, `listed` here, for an environment's collectors, and version 5
   `defines_processor`, `definesProcessor` here, for a generated collector configuration whose own file still holds `batch`
-  under any name (what `widenFragments` adds after a second `|` from the files beside it is not read for this); the
+  under any name (what `widenFragments` adds after a second `|` from the files beside it is not read for this); version
+  6 adds no test, only warnings for more of the agent's capture settings; the
   Action sends the lock it builds) serves `version`, `mode` (`OFF`, `WARN`, `FAIL`, `FAIL_ON_NEW`), `floor`,
   `exporter`, `lockFree`, `rules`, `digest`, `casesDigest`, `lockVersion`, `baseline` (the fingerprints
   `rule|name|path` of the service's first checked build, or null) and `packaged` (`matched`, `not_recorded`, `absent`,

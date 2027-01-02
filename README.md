@@ -434,10 +434,10 @@ Dockerfiles, `.env` files and `.properties` files, each split into lines at CRLF
 read as ISO-8859-1, as Java reads it, escapes (`\u0044`) included; any other file is UTF-8, read past a byte order
 mark. A YAML file that is not valid UTF-8 is named and not read, as the YAML readers refuse it; a Dockerfile or `.env`
 file that is not is named and read as ISO-8859-1, since BuildKit and compose still apply its settings. It reads environment variables and their Spring and OTel property names as one name
-(`LOGGING_LEVEL_ROOT` is `logging.level.root`), a Kubernetes `env` entry, a compose `environment` list or map and a
-ConfigMap's or Secret's `data` keys (a one-word variable such as `DEBUG` included), `-D` and `--` arguments on a
+(`LOGGING_LEVEL_ROOT` is `logging.level.root`), a Kubernetes `env` entry, a compose `environment` list or map, a
+kustomize generator's `literals`, a ConfigMap's or Secret's `data` keys (a one-word variable such as `DEBUG` included), `-D` and `--` arguments on a
 command line and in each element of an exec-form command (`["sh", "-c", "java -D..."]` too),
-`JAVA_TOOL_OPTIONS` / `JAVA_OPTS` / `JDK_JAVA_OPTIONS` / `_JAVA_OPTIONS`, and the JSON in
+`JAVA_TOOL_OPTIONS` / `JAVA_OPTS` / `JDK_JAVA_OPTIONS` / `_JAVA_OPTIONS` / `CATALINA_OPTS`, and the JSON in
 `SPRING_APPLICATION_JSON`. Every value of a Secret's `data` is base64, decoded before it is read (ignoring CR and LF,
 as Kubernetes does); one that is not base64, or not text, sets nothing. A Spring config file a ConfigMap's `data` or a
 Secret's `data` or `stringData` carries under a key ending in `.yaml`, `.yml` or `.properties` (`application.yaml: |`)
@@ -483,7 +483,9 @@ shipper running on the node rather than in these files is not seen.
 
 The rules come from the environment's lock: a level below the lock's floor, a lowered floor, a logs exporter other
 than the lock's, debug switches (Spring's and the agent's), a logging file chosen at deploy, the loggers endpoint
-exposed, a logs endpoint or a declarative config file set, SQL sanitization off or query parameters captured, a
+exposed, a logs endpoint or a declarative config file set, SQL sanitization off or query parameters captured, a setting
+that copies message headers or log attributes, and, since rule set version 6, their newer names and the settings that copy
+baggage, RPC metadata, request parameters, query text, the signed-in user, a job's own values or the command line, a
 vendor's own log forwarding switched on and the structured-attributes pin the bundle writes set again (rule set version
 3: New Relic's in-agent forwarding, Elastic APM's `log_sending`, Sentry's logs, the Datadog Agent's container log
 collection as its variables or its Helm chart's values),

@@ -54,7 +54,7 @@ export type FileKind = 'yaml' | 'dockerfile' | 'env' | 'properties';
 
 
 /** Environment variables whose value is a JVM command line; `_JAVA_OPTIONS` folds to `java.options`. */
-const JVM_OPTIONS = new Set(['java.tool.options', 'java.opts', 'jdk.java.options', 'java.options']);
+const JVM_OPTIONS = new Set(['java.tool.options', 'java.opts', 'jdk.java.options', 'java.options', 'catalina.opts']);
 /** Mapping keys whose children are environment variables, read under their own names. */
 const ENV_KEYS = new Set(['environment', 'env', 'data', 'stringdata']);
 /** The most settings one file gives; past it the file is named and the rest not read. */
@@ -741,7 +741,7 @@ function walkYaml(w: Walk, node: Node, keys: string[], depth: number, aliasLine:
           const t = scalarText(visit(w, item, al)[0]);
           if (t !== null) commandElement(t, path, w.at(item), out);
         }
-      } else if (isSeq(value) && lower === 'environment') {
+      } else if (isSeq(value) && (lower === 'environment' || lower === 'literals')) {
         for (const item of value.items as Node[]) {
           const [it, ial] = visit(w, item, al);
           if (!it) continue;
