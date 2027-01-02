@@ -1,5 +1,6 @@
 import * as http from 'http';
 import { AddressInfo } from 'net';
+import { gzipSync } from 'zlib';
 import { HttpClient } from '@actions/http-client';
 import nock from 'nock';
 jest.mock('@actions/core');
@@ -38,6 +39,16 @@ describe('signed storage URLs travel over https only', () => {
     const api = new MaestroApi('https://api.oteligence.com');
     const body = await api.getSignedBytes(`https://bucket.s3.amazonaws.com/b/k?${SIGNED}`);
     expect(body.toString()).toBe('bundle');
+  });
+
+  it('undoes the compression storage names, and leaves a .gz file nobody names as it is', async () => {
+    const packed = gzipSync('{"services":[]}');
+    const store = nock('https://bucket.s3.amazonaws.com').get('/b/k').query(true);
+    store.reply(200, packed, { 'Content-Encoding': 'gzip' });
+    nock('https://bucket.s3.amazonaws.com').get('/b/raw.gz').query(true).reply(200, packed);
+    const api = new MaestroApi('https://api.oteligence.com');
+    expect((await api.getSignedBytes(`https://bucket.s3.amazonaws.com/b/k?${SIGNED}`)).toString()).toBe('{"services":[]}');
+    expect(await api.getSignedBytes(`https://bucket.s3.amazonaws.com/b/raw.gz?${SIGNED}`)).toEqual(packed);
   });
 
   it('names a redirect from https to http, and never follows it', async () => {
