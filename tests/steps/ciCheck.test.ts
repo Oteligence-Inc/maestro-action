@@ -83,7 +83,7 @@ const repoless = (): string => fs.mkdtempSync(path.join(os.tmpdir(), 'not-git-')
 
 describe('fetchRules', () => {
   it('asks for one service, naming every version this Action reads', async () => {
-    nock(BASE).get(RULES).query({ service: 'orders', versions: '1,2,3,4,5' }).reply(200, served('WARN', { baseline: ['x'] }));
+    nock(BASE).get(RULES).query({ service: 'orders', versions: '1,2,3,4,5,6' }).reply(200, served('WARN', { baseline: ['x'] }));
     const got = await fetchRules(client(), 'proj_1', 'prod', 'orders');
     expect(got.ruleSet.mode).toBe('WARN');
     expect(got.baseline).toEqual(['x']);
@@ -104,7 +104,7 @@ describe('fetchRules', () => {
   });
 
   it('asks for the rules of the lock the build names', async () => {
-    nock(BASE).get(RULES).query({ service: 'orders', versions: '1,2,3,4,5', lockedVersionUid: 'lv_4' }).reply(200, served('FAIL'));
+    nock(BASE).get(RULES).query({ service: 'orders', versions: '1,2,3,4,5,6', lockedVersionUid: 'lv_4' }).reply(200, served('FAIL'));
     expect((await fetchRules(client(), 'proj_1', 'prod', 'orders', 'lv_4')).ruleSet.mode).toBe('FAIL');
   });
 

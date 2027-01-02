@@ -32255,11 +32255,11 @@ exports.listed = listed;
 exports.dropsProcessor = dropsProcessor;
 exports.unreadable = unreadable;
 /** The newest rule-set version this Action reads; it reads every version from 1 up and names them all to the platform. */
-exports.VERSION = 5;
+exports.VERSION = 6;
 /** The rule-set versions this Action reads; the platform serves the highest it has. */
-exports.VERSIONS = [1, 2, 3, 4, 5];
+exports.VERSIONS = [1, 2, 3, 4, 5, 6];
 /** The SHA-256 of the evaluation fixture suite this release was tested against; the server serves its own. */
-exports.CASES_DIGEST = 'a02273c42e760455347d43c6ceca52abf2abc083f71cc33916aa1fb1b484224d';
+exports.CASES_DIGEST = '5d9d529986c15a6db4304103d893590922b60a3235c374c90a8984b45349b8d6';
 /**
  * The setting the Action writes for each logs pipeline of a collector configuration it finds, valued
  * "<the pipeline's processors>|<the processors the configuration defines>"; the files' own settings under it are not read.

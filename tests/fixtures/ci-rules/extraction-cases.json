@@ -1727,6 +1727,43 @@
           "skip": ""
         }
       ]
+    },
+    {
+      "name": "Tomcat's own options variable is a JVM command line, and a kustomize generator's literals are settings",
+      "files": [
+        {
+          "path": "deploy/compose.yaml",
+          "text": "services:\n  orders:\n    image: tomcat\n    environment:\n      CATALINA_OPTS: -Xmx1g -Dlogging.level.root=DEBUG\n      CATALINA_BASE: -Dlogging.level.com.acme=TRACE\n"
+        },
+        {
+          "path": "deploy/kustomization.yaml",
+          "text": "configMapGenerator:\n  - name: orders\n    literals:\n      - LOGGING_LEVEL_ROOT=TRACE\n      - \"LOGGING_LEVEL_COM_ACME=DEBUG\"\n    files:\n      - LOGGING_LEVEL_OTHER=DEBUG\n"
+        }
+      ],
+      "findings": [
+        {
+          "rule": "LOG_LEVEL_BELOW_FLOOR",
+          "severity": "warning",
+          "name": "logging.level.root",
+          "path": "deploy/compose.yaml",
+          "line": 5
+        },
+        {
+          "rule": "LOG_LEVEL_BELOW_FLOOR",
+          "severity": "warning",
+          "name": "logging.level.root",
+          "path": "deploy/kustomization.yaml",
+          "line": 4
+        },
+        {
+          "rule": "LOG_LEVEL_BELOW_FLOOR",
+          "severity": "warning",
+          "name": "logging.level.com.acme",
+          "path": "deploy/kustomization.yaml",
+          "line": 5
+        }
+      ],
+      "problems": []
     }
   ]
 }
