@@ -35649,6 +35649,7 @@ exports.messageOf = messageOf;
 exports.traceOf = traceOf;
 exports.requireHttps = requireHttps;
 const stream_1 = __nccwpck_require__(2203);
+const zlib_1 = __nccwpck_require__(3106);
 const errors_1 = __nccwpck_require__(17);
 const http_1 = __nccwpck_require__(4098);
 const retry_1 = __nccwpck_require__(4266);
@@ -35716,7 +35717,7 @@ class MaestroApi {
             }
         });
     }
-    /** GET a signed URL and return the raw body as a Buffer (zip bundle download). */
+    /** GET a signed URL and return the file (the bundle, the analysis result), undoing what storage says it compressed. */
     async getSignedBytes(signedUrl) {
         requireHttps(signedUrl);
         return (0, retry_1.withRetry)(async () => {
@@ -35725,7 +35726,7 @@ class MaestroApi {
             const bytes = await (0, http_1.readBytes)(res);
             if (status >= 400)
                 throw new errors_1.HttpError(status, '<signed-url>');
-            return bytes;
+            return res.message.headers['content-encoding'] === 'gzip' ? (0, zlib_1.gunzipSync)(bytes) : bytes;
         });
     }
     send(method, path, body, repeatable = true) {

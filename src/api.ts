@@ -1,4 +1,5 @@
 import { Readable } from 'stream';
+import { gunzipSync } from 'zlib';
 import { HttpError, KeyScopeError, ReaderKeyError, SubscriptionInactiveError, UserError } from './util/errors';
 import { httpClient, readBytes, readText } from './util/http';
 import { DEFAULT_RETRY, TIMEOUT_PREFIX, withRetry } from './util/retry';
@@ -79,7 +80,7 @@ export class MaestroApi {
     });
   }
 
-  /** GET a signed URL and return the raw body as a Buffer (zip bundle download). */
+  /** GET a signed URL and return the file (the bundle, the analysis result), undoing what storage says it compressed. */
   async getSignedBytes(signedUrl: string): Promise<Buffer> {
     requireHttps(signedUrl);
     return withRetry(async () => {
@@ -87,7 +88,7 @@ export class MaestroApi {
       const status = res.message.statusCode ?? 0;
       const bytes = await readBytes(res);
       if (status >= 400) throw new HttpError(status, '<signed-url>');
-      return bytes;
+      return res.message.headers['content-encoding'] === 'gzip' ? gunzipSync(bytes) : bytes;
     });
   }
 
